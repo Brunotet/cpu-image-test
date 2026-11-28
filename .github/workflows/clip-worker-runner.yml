@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: clip-worker-runner
+  group: clip-worker-runner-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   worker:
@@ -29,6 +29,8 @@ jobs:
           python-version: '3.12'
       - name: Install worker
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           git clone --depth 1 https://github.com/Brunotet/clip-engine.git app-src
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q fastapi 'uvicorn[standard]' -U 'yt-dlp[default]' deno whisperx 'scenedetect[opencv-headless]' soundfile
