@@ -20,6 +20,7 @@ jobs:
       N8N_HOOK: ${{ secrets.CLIP_N8N_TUNNEL_WEBHOOK }}
       REG_PUT: ${{ github.event.inputs.reg_put }}
       YT_COOKIES_RAW: ${{ secrets.CLIP_YT_COOKIE }}
+      FB_COOKIES_RAW: ${{ secrets.CLIP_FB_COOKIE }}
       WHISPER_DEVICE: cpu
       WHISPER_MODEL: small
       JOBS_DIR: /tmp/jobs
@@ -41,17 +42,26 @@ jobs:
           python3 - <<'PY'
           import os, re, sys, json, time, subprocess, urllib.request
           from pathlib import Path
-          raw = os.environ.get("YT_COOKIES_RAW", "").strip()
-          if raw.lower().startswith("cookie:"):
-              raw = raw[7:].strip()
-          if raw and "\t" not in raw:
-              lines = ["# Netscape HTTP Cookie File"]
+          def to_netscape(raw, domain):
+              raw = raw.strip()
+              if raw.lower().startswith("cookie:"):
+                  raw = raw[7:].strip()
+              if not raw or "\t" in raw:
+                  return raw
+              lines = []
               for part in raw.split(";"):
                   if "=" not in part:
                       continue
                   k, v = part.strip().split("=", 1)
-                  lines.append("\t".join([".youtube.com", "TRUE", "/", "TRUE", "2147483647", k, v]))
-              raw = "\n".join(lines)
+                  lines.append("\t".join([domain, "TRUE", "/", "TRUE", "2147483647", k, v]))
+              return "\n".join(lines)
+          yt = to_netscape(os.environ.get("YT_COOKIES_RAW", ""), ".youtube.com")
+          fb = to_netscape(os.environ.get("FB_COOKIES_RAW", ""), ".facebook.com")
+          body_lines = ["# Netscape HTTP Cookie File"]
+          for blk in (yt, fb):
+              if blk:
+                  body_lines += [l for l in blk.split("\n") if l and not l.startswith("# Netscape")]
+          raw = "\n".join(body_lines) if len(body_lines) > 1 else ""
           env = dict(os.environ, YT_COOKIES_TXT=raw)
           Path(env["JOBS_DIR"]).mkdir(parents=True, exist_ok=True)
           api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"], cwd="app-src", env=env, stdout=open("api.log", "w"), stderr=subprocess.STDOUT)
