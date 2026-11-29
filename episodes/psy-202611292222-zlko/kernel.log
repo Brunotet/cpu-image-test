@@ -1,0 +1,62 @@
+[{"stream_name":"stdout","time":0.812782192,"data":"GPU 0: Tesla T4 (UUID: GPU-f29cbea0-c22e-b175-5631-451ec40c38cd)\n"}
+,{"stream_name":"stdout","time":0.812837893,"data":"GPU 1: Tesla T4 (UUID: GPU-0a3ccf99-d2f6-e808-0b4b-ec497bc06e7a)\n"}
+,{"stream_name":"stdout","time":0.838872311,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":0.838897345,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":0.842167651,"data":"4\n"}
+,{"stream_name":"stderr","time":5.442676359,"data":"/usr/local/lib/python3.13/dist-packages/huggingface_hub/constants.py:302: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.\n"}
+,{"stream_name":"stderr","time":5.442712016,"data":"  warnings.warn(\n"}
+,{"stream_name":"stderr","time":6.069615082,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":73.985109581,"data":"DOWNLOAD SECONDS 73\n"}
+,{"stream_name":"stdout","time":74.333129998,"data":"found sd-cli ['/kaggle/input/sdcpp-build/bin/sd-cli']\n"}
+,{"stream_name":"stdout","time":75.038963781,"data":"found sd-server ['/kaggle/input/sdcpp-build/bin/sd-server']\n"}
+,{"stream_name":"stdout","time":123.490328403,"data":"SRV 02 gpu1 39.3 s (t=122)\n"}
+,{"stream_name":"stdout","time":123.512019748,"data":"SRV 01 gpu0 39.3 s (t=122)\n"}
+,{"stream_name":"stdout","time":147.868483727,"data":"SRV 04 gpu0 24.4 s (t=147)\n"}
+,{"stream_name":"stdout","time":148.009983909,"data":"SRV 03 gpu1 24.5 s (t=147)\n"}
+,{"stream_name":"stdout","time":172.91026983,"data":"SRV 05 gpu0 25.0 s (t=172)\n"}
+,{"stream_name":"stdout","time":173.173113418,"data":"SRV 06 gpu1 25.2 s (t=172)\n"}
+,{"stream_name":"stdout","time":198.920024048,"data":"SRV 07 gpu0 26.0 s (t=198)\n"}
+,{"stream_name":"stdout","time":199.267853672,"data":"SRV 08 gpu1 26.1 s (t=198)\n"}
+,{"stream_name":"stdout","time":225.967813898,"data":"SRV 09 gpu0 27.0 s (t=225)\n"}
+,{"stream_name":"stdout","time":226.543718557,"data":"SRV 10 gpu1 27.3 s (t=225)\n"}
+,{"stream_name":"stdout","time":252.982705329,"data":"SRV 11 gpu0 27.0 s (t=252)\n"}
+,{"stream_name":"stdout","time":253.943091023,"data":"SRV 12 gpu1 27.4 s (t=253)\n"}
+,{"stream_name":"stdout","time":279.457754627,"data":"SRV 13 gpu0 26.5 s (t=278)\n"}
+,{"stream_name":"stdout","time":280.696888389,"data":"SRV 14 gpu1 26.8 s (t=279)\n"}
+,{"stream_name":"stdout","time":306.138142705,"data":"SRV 15 gpu0 26.7 s (t=305)\n"}
+,{"stream_name":"stdout","time":307.774149132,"data":"SRV 16 gpu1 27.1 s (t=306)\n"}
+,{"stream_name":"stdout","time":332.902194679,"data":"SRV 17 gpu0 26.8 s (t=332)\n"}
+,{"stream_name":"stdout","time":335.026340326,"data":"SRV 18 gpu1 27.3 s (t=334)\n"}
+,{"stream_name":"stdout","time":359.470217339,"data":"SRV 19 gpu0 26.6 s (t=358)\n"}
+,{"stream_name":"stdout","time":361.99116312,"data":"SRV 20 gpu1 27.0 s (t=361)\n"}
+,{"stream_name":"stdout","time":386.073515821,"data":"SRV 21 gpu0 26.6 s (t=385)\n"}
+,{"stream_name":"stdout","time":389.108127802,"data":"SRV 22 gpu1 27.1 s (t=388)\n"}
+,{"stream_name":"stdout","time":412.770043865,"data":"SRV 23 gpu0 26.7 s (t=411)\n"}
+,{"stream_name":"stdout","time":416.286955585,"data":"SRV 24 gpu1 27.2 s (t=415)\n"}
+,{"stream_name":"stdout","time":439.205620272,"data":"SRV 25 gpu0 26.4 s (t=438)\n"}
+,{"stream_name":"stdout","time":443.362203102,"data":"SRV 26 gpu1 27.1 s (t=442)\n"}
+,{"stream_name":"stdout","time":465.722314719,"data":"SRV 27 gpu0 26.5 s (t=464)\n"}
+,{"stream_name":"stdout","time":470.522006293,"data":"SRV 28 gpu1 27.2 s (t=469)\n"}
+,{"stream_name":"stdout","time":492.299383059,"data":"SRV 29 gpu0 26.6 s (t=491)\n"}
+,{"stream_name":"stdout","time":497.790226142,"data":"SRV 30 gpu1 27.3 s (t=497)\n"}
+,{"stream_name":"stdout","time":518.819378269,"data":"SRV 31 gpu0 26.5 s (t=518)\n"}
+,{"stream_name":"stdout","time":524.860960616,"data":"SRV 32 gpu1 27.1 s (t=524)\n"}
+,{"stream_name":"stdout","time":545.331819018,"data":"SRV 33 gpu0 26.5 s (t=544)\n"}
+,{"stream_name":"stdout","time":551.980847499,"data":"SRV 34 gpu1 27.1 s (t=551)\n"}
+,{"stream_name":"stdout","time":571.718769023,"data":"SRV 35 gpu0 26.4 s (t=570)\n"}
+,{"stream_name":"stdout","time":579.17362111,"data":"SRV 36 gpu1 27.2 s (t=578)\n"}
+,{"stream_name":"stdout","time":598.163868696,"data":"SRV 37 gpu0 26.4 s (t=597)\n"}
+,{"stream_name":"stdout","time":598.16423727,"data":"server gpu0 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":606.253472944,"data":"SRV 38 gpu1 27.1 s (t=605)\n"}
+,{"stream_name":"stdout","time":606.254155641,"data":"server gpu1 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":606.255227047,"data":"SERVER PHASE SECONDS 605\n"}
+,{"stream_name":"stdout","time":606.255243989,"data":"LEFT FOR CLI FALLBACK 0\n"}
+,{"stream_name":"stdout","time":607.188330901,"data":"IMAGES 38 of 38\n"}
+,{"stream_name":"stdout","time":607.188358812,"data":"TOTAL 606 s\n"}
+,{"stream_name":"stderr","time":609.336112984,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":609.336142927,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":609.620093666,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":609.620119524,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":610.496252438,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":611.471547059,"data":"[NbConvertApp] Writing 324205 bytes to __results__.html\n"}
+]
