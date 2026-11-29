@@ -30,6 +30,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q kaggle
+      - name: Prepare real items (download, rembg cutout)
+        continue-on-error: true
+        run: |
+          mkdir -p real
+          echo "$SHOTS_B64" | base64 -d > real/shots_in.json
+          if jq -e 'any(.[]; .real_url != null and .real_url != "")' real/shots_in.json >/dev/null 2>&1; then
+            pip install -q "rembg[cpu]" requests pillow numpy
+            python3 tools/real_item.py prepare --shots real/shots_in.json --work real
+          else
+            echo "no real_url shots, skipping"
+          fi
       - name: Build kernel from the Qwen notebook
         run: |
           mkdir -p k
@@ -42,7 +53,11 @@ jobs:
           idx = [i for i, l in enumerate(lines) if l.startswith("SHOTS = json.loads(")]
           assert len(idx) == 1, "expected exactly one SHOTS line, found %d" % len(idx)
           q = chr(34)
-          lines[idx[0]] = "SHOTS = json.loads(__import__(" + q + "base64" + q + ").b64decode(" + q + os.environ["SHOTS_B64"] + q + ").decode())"
+          shots_b64 = os.environ["SHOTS_B64"]
+          if os.path.exists("real/shots_final.b64"):
+              shots_b64 = open("real/shots_final.b64").read().strip()
+              print("using shots with real-item references")
+          lines[idx[0]] = "SHOTS = json.loads(__import__(" + q + "base64" + q + ").b64decode(" + q + shots_b64 + q + ").decode())"
           open(code, "w").write(chr(10).join(lines))
           print("kernel", meta["id"], "file", meta["code_file"], "shots replaced")
           PY
@@ -66,6 +81,12 @@ jobs:
             sleep 30
           done
           find kout -type f | head -60
+      - name: Paste real items over generated images
+        continue-on-error: true
+        run: |
+          if [ -f real/manifest.json ]; then
+            python3 tools/real_item.py composite --work real --kout kout --ep-dir "episodes/$EP"
+          fi
       - name: Commit images
         run: |
           mkdir -p "episodes/$EP"
