@@ -8,6 +8,12 @@ d = sys.argv[1]
 meta = json.load(open(os.path.join(d, "kernel-metadata.json")))
 src = open(os.path.join(d, meta["code_file"]), encoding="utf-8", errors="replace").read()
 lines = src.split("\n")
+if len(sys.argv) > 2 and re.fullmatch(r"\d+-\d+", sys.argv[2]):
+    a, b = map(int, sys.argv[2].split("-"))
+    mask0 = re.compile(r"(hf_[A-Za-z0-9]{10,}|[A-Za-z0-9+/=_-]{60,})")
+    for i in range(a - 1, min(b, len(lines))):
+        print("%4d| %s" % (i + 1, mask0.sub("<masked>", lines[i])[:300]))
+    sys.exit(0)
 print("code_file", meta["code_file"], "lines", len(lines), "bytes", len(src))
 pat = re.compile(r"ref|edit|-r\b|init_image|image|payload|requests\.|urlopen|json=|subprocess|Popen|cmd\b|SHOTS|def |sd-server|sd-cli|/v1/|sdapi", re.I)
 mask = re.compile(r"(hf_[A-Za-z0-9]{10,}|[A-Za-z0-9+/=_-]{60,}|(?i:token|secret|password|key)\s*[=:]\s*\S+)")
