@@ -6,6 +6,10 @@ on:
         description: presigned R2 URL where the worker address is written
         required: false
         default: ''
+      reg_put_job:
+        description: presigned R2 URL for this job's own address file
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -19,6 +23,7 @@ jobs:
       WORKER_API_KEY: ${{ secrets.CLIP_WORKER_API_KEY }}
       N8N_HOOK: ${{ secrets.CLIP_N8N_TUNNEL_WEBHOOK }}
       REG_PUT: ${{ github.event.inputs.reg_put }}
+      REG_PUT_JOB: ${{ github.event.inputs.reg_put_job }}
       YT_COOKIES_RAW: ${{ secrets.CLIP_YT_COOKIE }}
       FB_COOKIES_RAW: ${{ secrets.CLIP_FB_COOKIE }}
       WHISPER_DEVICE: cpu
@@ -97,9 +102,10 @@ jobs:
           print("WORKER URL:", url)
           time.sleep(3)
           body = json.dumps({"worker_url": url, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}).encode()
-          if os.environ.get("REG_PUT"):
-              req = urllib.request.Request(os.environ["REG_PUT"], data=body, method="PUT", headers={"Content-Type": "application/json"})
-              print("registry written:", urllib.request.urlopen(req, timeout=30).status)
+          for var in ("REG_PUT_JOB", "REG_PUT"):
+              if os.environ.get(var):
+                  req = urllib.request.Request(os.environ[var], data=body, method="PUT", headers={"Content-Type": "application/json", "Cache-Control": "no-store, max-age=0"})
+                  print("registry written:", var, urllib.request.urlopen(req, timeout=30).status)
           if os.environ.get("N8N_HOOK"):
               try:
                   req = urllib.request.Request(os.environ["N8N_HOOK"], data=body, headers={"Content-Type": "application/json"})
