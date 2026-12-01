@@ -21,7 +21,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 160
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       EP: ${{ inputs.episode_id }}
@@ -71,7 +71,7 @@ jobs:
           N=$(echo "$SHOTS_B64" | base64 -d | jq length)
           echo "expecting $N images"
           last=""
-          for i in $(seq 1 270); do
+          for i in $(seq 1 390); do
             s=$(kaggle kernels status simoncreaty/episode-images-qwen 2>&1 | tail -1)
             if [ "$s" != "$last" ]; then echo "[$(( i * 20 / 60 )) min] $s"; last="$s"
             elif [ $(( i % 15 )) -eq 0 ]; then echo "[$(( i * 20 / 60 )) min] still: $s"; fi
