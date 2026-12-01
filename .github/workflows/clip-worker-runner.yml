@@ -6,10 +6,6 @@ on:
         description: presigned R2 URL where the worker address is written
         required: false
         default: ''
-      reg_put_job:
-        description: presigned R2 URL for this job's own address file
-        required: false
-        default: ''
 permissions:
   contents: read
 concurrency:
@@ -23,7 +19,6 @@ jobs:
       WORKER_API_KEY: ${{ secrets.CLIP_WORKER_API_KEY }}
       N8N_HOOK: ${{ secrets.CLIP_N8N_TUNNEL_WEBHOOK }}
       REG_PUT: ${{ github.event.inputs.reg_put }}
-      REG_PUT_JOB: ${{ github.event.inputs.reg_put_job }}
       YT_COOKIES_RAW: ${{ secrets.CLIP_YT_COOKIE }}
       FB_COOKIES_RAW: ${{ secrets.CLIP_FB_COOKIE }}
       WHISPER_DEVICE: cpu
@@ -70,20 +65,41 @@ jobs:
           env = dict(os.environ, YT_COOKIES_TXT=raw)
           Path(env["JOBS_DIR"]).mkdir(parents=True, exist_ok=True)
           api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"], cwd="app-src", env=env, stdout=open("api.log", "w"), stderr=subprocess.STDOUT)
-          tun = subprocess.Popen(["./cloudflared", "tunnel", "--url", "http://localhost:8002", "--no-autoupdate"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-          url = None
-          for line in tun.stdout:
-              m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
-              if m:
-                  url = m.group(0)
-                  break
+          import threading
+          def start_tunnel():
+              for attempt in range(1, 9):
+                  t = subprocess.Popen(["./cloudflared", "tunnel", "--url", "http://localhost:8002", "--no-autoupdate"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                  found = None
+                  deadline = time.time() + 90
+                  for line in t.stdout:
+                      print("cloudflared:", line.rstrip()[:200])
+                      m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
+                      if m:
+                          found = m.group(0)
+                          break
+                      if time.time() > deadline:
+                          break
+                  if found:
+                      threading.Thread(target=lambda: [None for _ in t.stdout], daemon=True).start()
+                      return t, found
+                  print("tunnel attempt", attempt, "failed, retrying")
+                  try:
+                      t.terminate()
+                  except Exception:
+                      pass
+                  time.sleep(10 * attempt)
+              return None, None
+          tun, url = start_tunnel()
+          if not url:
+              print("no tunnel after retries, giving up")
+              api.terminate()
+              sys.exit(1)
           print("WORKER URL:", url)
           time.sleep(3)
           body = json.dumps({"worker_url": url, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}).encode()
-          for var in ("REG_PUT_JOB", "REG_PUT"):
-              if os.environ.get(var):
-                  req = urllib.request.Request(os.environ[var], data=body, method="PUT", headers={"Content-Type": "application/json", "Cache-Control": "no-store, max-age=0"})
-                  print("registry written:", var, urllib.request.urlopen(req, timeout=30).status)
+          if os.environ.get("REG_PUT"):
+              req = urllib.request.Request(os.environ["REG_PUT"], data=body, method="PUT", headers={"Content-Type": "application/json"})
+              print("registry written:", urllib.request.urlopen(req, timeout=30).status)
           if os.environ.get("N8N_HOOK"):
               try:
                   req = urllib.request.Request(os.environ["N8N_HOOK"], data=body, headers={"Content-Type": "application/json"})
