@@ -10,6 +10,14 @@ on:
         description: presigned R2 URL for this job's own address file
         required: false
         default: ''
+      video_put:
+        description: presigned R2 URL where source.mp4 is uploaded once downloaded
+        required: false
+        default: ''
+      analysis_put:
+        description: presigned R2 URL where analysis.json is uploaded once the transcript exists
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -24,6 +32,8 @@ jobs:
       N8N_HOOK: ${{ secrets.CLIP_N8N_TUNNEL_WEBHOOK }}
       REG_PUT: ${{ github.event.inputs.reg_put }}
       REG_PUT_JOB: ${{ github.event.inputs.reg_put_job }}
+      VIDEO_PUT: ${{ github.event.inputs.video_put }}
+      ANALYSIS_PUT: ${{ github.event.inputs.analysis_put }}
       YT_COOKIES_RAW: ${{ secrets.CLIP_YT_COOKIE }}
       FB_COOKIES_RAW: ${{ secrets.CLIP_FB_COOKIE }}
       WHISPER_DEVICE: cpu
@@ -113,10 +123,35 @@ jobs:
               except Exception as ex:
                   print("n8n notify skipped:", ex)
           IDLE = 15 * 60
+          def push(path, url):
+              r = subprocess.run(["curl", "-sS", "-f", "-X", "PUT", "-T", str(path), url], capture_output=True, text=True, timeout=3000)
+              print("upload", Path(path).name, "rc", r.returncode, r.stderr[-200:])
+              return r.returncode == 0
+          sent = set()
+          last = time.time()
           while api.poll() is None:
-              time.sleep(30)
-              busy = any('"state": "running"' in p.read_text() for p in Path(os.environ["JOBS_DIR"]).rglob("status.json"))
-              if not busy and time.time() - os.path.getmtime("api.log") > IDLE:
+              time.sleep(20)
+              now = time.time()
+              vu = os.environ.get("VIDEO_PUT")
+              for p in Path(os.environ["JOBS_DIR"]).rglob("source.mp4"):
+                  if vu and ("v", str(p)) not in sent and now - p.stat().st_mtime > 30:
+                      if push(p, vu):
+                          sent.add(("v", str(p)))
+                          last = now
+              au = os.environ.get("ANALYSIS_PUT")
+              for p in Path(os.environ["JOBS_DIR"]).rglob("analysis.json"):
+                  if au and ("a", str(p)) not in sent:
+                      try:
+                          ok = bool(json.loads(p.read_text()).get("transcript"))
+                      except Exception:
+                          ok = False
+                      if ok and push(p, au):
+                          sent.add(("a", str(p)))
+                          last = now
+              busy = any('"state": "running"' in p.read_text() for p in Path(os.environ["JOBS_DIR"]).rglob("status.json")) or os.getloadavg()[0] > 1.0
+              if busy:
+                  last = now
+              if not busy and now - max(last, os.path.getmtime("api.log")) > IDLE:
                   print("idle shutdown")
                   break
           api.terminate()
