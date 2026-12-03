@@ -1,6 +1,6 @@
 """Queue-free fallback for the episode images.
 Kaggle's T4 queue sometimes keeps the kernel waiting for hours. When that happens the workflow calls this script,
-which draws the missing images with the FLUX.1-schnell space on Hugging Face straight from the GitHub runner (no Kaggle, no queue).
+which draws the missing images with FLUX.1-schnell (Cloudflare Workers AI when CF_ACCOUNT_ID and CF_API_TOKEN are set, otherwise the Hugging Face space, which needs HF_TOKEN for more than a few images) straight from the GitHub runner (no Kaggle, no queue).
 usage: fallback_images.py shots.json outdir
 Writes outdir/NN.jpg for every shot that has no image there yet and prints how many images exist at the end."""
 import json, os, sys, time, shutil
@@ -11,6 +11,26 @@ SPACE = "black-forest-labs/FLUX.1-schnell"
 
 def fit(v, lo=256, hi=1024):
     return max(lo, min(hi, (int(v) // 16) * 16))
+
+def cf_image(prompt, n, attempt, w, h):
+    """FLUX.1-schnell on Cloudflare Workers AI (free daily allowance). Returns a PIL image or None when the secrets are missing."""
+    import base64, io, json, urllib.request
+    acct, tok = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
+    if not acct or not tok:
+        return None
+    req = urllib.request.Request(
+        "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/black-forest-labs/flux-1-schnell" % acct,
+        data=json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": 1000 + n * 7 + attempt}).encode(),
+        headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+    r = json.load(urllib.request.urlopen(req, timeout=120))
+    img = Image.open(io.BytesIO(base64.b64decode(r["result"]["image"]))).convert("RGB")
+    # the model draws a square picture: put it on a plain white canvas in the shot's shape (the drawings have white backgrounds)
+    canvas = Image.new("RGB", (w, h), (255, 255, 255))
+    side = min(w, h) if h >= w else w
+    side = w if h >= w else h
+    img = img.resize((side, side))
+    canvas.paste(img, ((w - side) // 2, (h - side) // 2))
+    return canvas
 
 def client():
     from gradio_client import Client
@@ -42,11 +62,13 @@ def main():
         done = False
         for attempt in range(5):
             try:
-                if c is None:
-                    c = client()
-                res = c.predict(prompt[:900], 1000 + n * 7 + attempt, False, w, h, 4, api_name="/infer")
-                src = res[0] if isinstance(res, (list, tuple)) else res
-                im = Image.open(src).convert("RGB")
+                im = cf_image(prompt, n, attempt, w, h)
+                if im is None:
+                    if c is None:
+                        c = client()
+                    res = c.predict(prompt[:900], 1000 + n * 7 + attempt, False, w, h, 4, api_name="/infer")
+                    src = res[0] if isinstance(res, (list, tuple)) else res
+                    im = Image.open(src).convert("RGB")
                 if im.size[0] < 200:
                     raise ValueError("image too small")
                 im.save(path, "JPEG", quality=92)

@@ -27,6 +27,9 @@ jobs:
       EP: ${{ inputs.episode_id }}
       SHOTS_B64: ${{ inputs.shots_b64 }}
       CALLBACK_URL: ${{ inputs.callback_url }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q kaggle
@@ -78,10 +81,13 @@ jobs:
             case "$s" in
               *COMPLETE*|*ERROR*|*CANCEL*) break;;
             esac
+            # Kaggle sometimes keeps the kernel in its GPU queue for hours: after 25 minutes of waiting draw the images without it
+            if [ -n "$CF_API_TOKEN$HF_TOKEN" ] && [ "$i" -ge 75 ]; then case "$s" in *QUEUED*) echo "kernel still queued after 25 min, switching to the fallback"; touch /tmp/fb; break;; esac; fi
             sleep 20
           done
           case "$s" in *COMPLETE*) ;; *) echo "kernel still $s after $(( i * 20 / 60 )) min";; esac
           for t in 1 2 3 4 5 6; do
+            [ -f /tmp/fb ] && break
             rm -rf kout; mkdir -p kout
             kaggle kernels output simoncreaty/episode-images-qwen -p kout 2>&1 | tail -n 3 || true
             got=$(find kout -name "*.jpg" | wc -l); echo "attempt $t: $got of $N images"
@@ -89,6 +95,19 @@ jobs:
             sleep 30
           done
           find kout -type f | head -60
+      - name: Fallback images (only when Kaggle gave fewer images than needed)
+        continue-on-error: true
+        run: |
+          N=$(echo "$SHOTS_B64" | base64 -d | jq length)
+          got=$(find kout -name "*.jpg" 2>/dev/null | wc -l)
+          if [ "$got" -lt "$N" ] && [ -n "$CF_API_TOKEN$HF_TOKEN" ]; then
+            pip install -q gradio_client pillow
+            mkdir -p kout
+            echo "$SHOTS_B64" | base64 -d > shots_fb.json
+            python3 tools/fallback_images.py shots_fb.json kout
+          else
+            echo "no fallback needed ($got of $N images)"
+          fi
       - name: Paste real items over generated images
         continue-on-error: true
         run: |
