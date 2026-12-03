@@ -1,0 +1,16 @@
+name: fallback-image-test
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - run: |
+          cat > s.json <<'J'
+          [{"n":1,"p":"A stick figure with shocked eyes holds a bright red apple, centered, on a plain white background","w":720,"h":1280},
+           {"n":2,"p":"Lord Northbourne stick figure in a brown coat holding a thick book, standing left, plain white background","w":720,"h":1280}]
+          J
+          time python3 tools/fallback_images.py s.json out
+          ls -la out
