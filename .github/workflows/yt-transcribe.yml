@@ -1,0 +1,48 @@
+name: YouTube transcribe (yt-dlp + faster-whisper, CPU)
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "space separated YouTube URLs"
+        required: true
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q yt-dlp faster-whisper
+      - name: Download and transcribe
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          mkdir -p work analysis/competitor
+          python3 - <<'PY'
+          import os, subprocess, json, glob
+          from faster_whisper import WhisperModel
+          model = WhisperModel("small.en", device="cpu", compute_type="int8")
+          for u in os.environ["URLS"].split():
+              vid = u.rstrip("/").split("/")[-1].split("?")[0]
+              r = subprocess.run(["yt-dlp", "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "-o", f"work/{vid}.%(ext)s", u], capture_output=True, text=True)
+              f = glob.glob(f"work/{vid}.*")
+              if not f:
+                  print(vid, "DOWNLOAD FAILED:", (r.stderr or r.stdout)[-300:])
+                  continue
+              segs, info = model.transcribe(f[0], language="en", vad_filter=True, word_timestamps=True)
+              rows = []
+              for s in segs:
+                  rows.append({"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()})
+              out = {"id": vid, "url": u, "duration": round(info.duration, 1), "segments": rows}
+              json.dump(out, open(f"analysis/competitor/{vid}.json", "w"), indent=1)
+              open(f"analysis/competitor/{vid}.txt", "w").write("\n".join(x["text"] for x in rows) + "\n")
+              print(vid, "OK", info.duration)
+          PY
+      - name: Commit transcripts
+        run: |
+          git config user.name "transcribe-bot"; git config user.email "bot@users.noreply.github.com"
+          git add analysis/competitor || true
+          git diff --cached --quiet || (git commit -qm "Competitor transcripts" && git pull -q --rebase origin main && git push -q)
