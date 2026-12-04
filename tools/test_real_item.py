@@ -31,8 +31,9 @@ def png_bytes(im):
 class T(unittest.TestCase):
     def test_cutout(self):
         cut = R.make_cutout(R.open_image(png_bytes(photo())), fake_remover)
-        self.assertEqual(cut.size, (201, 181))   # cropped to ellipse bbox
-        self.assertEqual(cut.getpixel((100, 90))[3], 255)
+        self.assertLessEqual(abs(cut.width - 201), 8)   # cropped to ellipse bbox (edge cleanup trims a few px)
+        self.assertLessEqual(abs(cut.height - 181), 8)
+        self.assertEqual(cut.getpixel((cut.width // 2, cut.height // 2))[3], 255)
         self.assertEqual(cut.getpixel((0, 0))[3], 0)
 
     def test_bad_cutouts_rejected(self):

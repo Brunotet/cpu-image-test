@@ -121,13 +121,54 @@ def rembg_remove(im):
     return remove(im, session=_session)
 
 
+def clean_cutout(out):
+    """Remove the leftovers of the old background: faint haze in the mask, small detached blobs, a soft fringe at the edge and
+    the old background's colour on the edge pixels. Never raises: returns the input when something is unavailable."""
+    try:
+        import numpy as np
+        from PIL import ImageFilter
+        arr = np.array(out.convert("RGBA")).astype("float32")
+        a = arr[..., 3] / 255.0
+        a = np.clip((a - 0.30) / 0.50, 0.0, 1.0)                       # haze below 30% disappears, above 80% is solid
+        try:
+            from scipy import ndimage as ndi
+            lab, n = ndi.label(a > 0.5)
+            if n > 1:
+                sizes = ndi.sum(np.ones_like(a), lab, index=range(1, n + 1))
+                keep = [i + 1 for i, v in enumerate(sizes) if v >= 0.05 * max(sizes)]
+                keepmask = np.isin(lab, keep)
+                keepmask = ndi.binary_dilation(keepmask, iterations=4)
+                a = a * keepmask
+            core = ndi.binary_erosion(a > 0.5, iterations=2)          # pull the edge in by 2 px: that is where the old background hides
+            a = a * ndi.binary_dilation(core, iterations=1)
+        except Exception:
+            pass
+        am = Image.fromarray((a * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.1))
+        a = np.array(am).astype("float32") / 255.0
+        rgb = arr[..., :3]
+        w = (a > 0.98).astype("float32")                               # solid interior pixels give the true colour
+        k = max(3, int(min(out.size) * 0.01) | 1)
+        def blur(x):
+            return np.array(Image.fromarray(x.astype("uint8")).filter(ImageFilter.GaussianBlur(k)))
+        num = np.stack([blur(rgb[..., c] * w) for c in range(3)], axis=-1).astype("float32")
+        den = blur(w * 255).astype("float32")[..., None] / 255.0
+        fill = np.where(den > 0.02, num / np.maximum(den, 0.02), rgb)
+        edge = (a < 0.98)[..., None]
+        rgb = np.where(edge, np.clip(fill, 0, 255), rgb)
+        res = np.dstack([rgb, a * 255]).astype("uint8")
+        return Image.fromarray(res, "RGBA")
+    except Exception as e:  # noqa: BLE001
+        log("clean_cutout skipped:", e)
+        return out
+
+
 def make_cutout(im, remover=rembg_remove):
     """RGBA photo -> RGBA cutout cropped to the object. Raises if it looks wrong."""
     im = im.convert("RGBA")
     if max(im.size) > MAX_SIDE:
         s = MAX_SIDE / max(im.size)
         im = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
-    out = remover(im).convert("RGBA")
+    out = clean_cutout(remover(im).convert("RGBA"))
     alpha = out.getchannel("A")
     bbox = alpha.point(lambda v: 255 if v > 8 else 0).getbbox()
     if not bbox:
