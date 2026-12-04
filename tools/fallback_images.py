@@ -20,7 +20,7 @@ def cf_image(prompt, n, attempt, w, h):
         return None
     req = urllib.request.Request(
         "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/black-forest-labs/flux-1-schnell" % acct,
-        data=json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": 1000 + n * 7 + attempt}).encode(),
+        data=json.dumps({"prompt": (prompt + (" (variation %d)" % attempt if attempt else ""))[:2000], "steps": 6}).encode(),
         headers=({"X-Auth-Email": os.environ["CF_EMAIL"], "X-Auth-Key": tok} if os.environ.get("CF_EMAIL") else {"Authorization": "Bearer " + tok}) | {"Content-Type": "application/json"})
     try:
         r = json.load(urllib.request.urlopen(req, timeout=120))
