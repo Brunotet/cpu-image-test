@@ -21,7 +21,7 @@ def cf_image(prompt, n, attempt, w, h):
     req = urllib.request.Request(
         "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/black-forest-labs/flux-1-schnell" % acct,
         data=json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": 1000 + n * 7 + attempt}).encode(),
-        headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+        headers=({"X-Auth-Email": os.environ["CF_EMAIL"], "X-Auth-Key": tok} if os.environ.get("CF_EMAIL") else {"Authorization": "Bearer " + tok}) | {"Content-Type": "application/json"})
     r = json.load(urllib.request.urlopen(req, timeout=120))
     img = Image.open(io.BytesIO(base64.b64decode(r["result"]["image"]))).convert("RGB")
     # the model draws a square picture: put it on a plain white canvas in the shot's shape (the drawings have white backgrounds)

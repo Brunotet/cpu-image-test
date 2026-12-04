@@ -1,0 +1,19 @@
+name: Fallback image test
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_EMAIL: ${{ secrets.CF_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '[{"prompt":"a stick figure looking at a clock","w":1080,"h":1920}]' > s.json
+          mkdir -p o
+          python3 tools/fallback_images.py s.json o 2>&1 | sed -E 's/(key|token|auth)[^ ]*/[redacted]/Ig' | tail -15
+          ls -la o
