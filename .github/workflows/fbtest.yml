@@ -13,7 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          echo '[{"prompt":"a stick figure looking at a clock","w":1080,"h":1920}]' > s.json
+          echo '[{"n":1,"p":"a stick figure looking at a clock","w":1080,"h":1920}]' > s.json
+          pip install -q gradio_client pillow
           mkdir -p o
           python3 tools/fallback_images.py s.json o 2>&1 | sed -E 's/(key|token|auth)[^ ]*/[redacted]/Ig' | tail -15
           ls -la o
