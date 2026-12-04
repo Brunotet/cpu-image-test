@@ -1,0 +1,27 @@
+name: Kaggle account diagnostic (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - run: pip install -q kaggle
+      - name: List kernels and statuses
+        run: |
+          set +e
+          kaggle kernels list --mine --page-size 100 -v > /tmp/k.csv 2>&1
+          head -c 300 /tmp/k.csv | head -3 >/dev/null
+          python3 - <<'PY'
+          import csv,subprocess
+          rows=list(csv.DictReader(open('/tmp/k.csv')))
+          print("kernels:",len(rows))
+          for r in rows:
+              ref=r.get('ref','')
+              s=subprocess.run(['kaggle','kernels','status',ref],capture_output=True,text=True)
+              print(ref,'|',r.get('lastRunTime',''),'|',(s.stdout+s.stderr).strip().replace('\n',' ')[:140])
+          PY
