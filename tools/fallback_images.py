@@ -14,7 +14,7 @@ def fit(v, lo=256, hi=1024):
 
 def cf_image(prompt, n, attempt, w, h):
     """FLUX.1-schnell on Cloudflare Workers AI (free daily allowance). Returns a PIL image or None when the secrets are missing."""
-    import base64, io, json, urllib.request
+    import base64, io, json, urllib.request, urllib.error
     acct, tok = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
     if not acct or not tok:
         return None
@@ -22,7 +22,11 @@ def cf_image(prompt, n, attempt, w, h):
         "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/black-forest-labs/flux-1-schnell" % acct,
         data=json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": 1000 + n * 7 + attempt}).encode(),
         headers=({"X-Auth-Email": os.environ["CF_EMAIL"], "X-Auth-Key": tok} if os.environ.get("CF_EMAIL") else {"Authorization": "Bearer " + tok}) | {"Content-Type": "application/json"})
-    r = json.load(urllib.request.urlopen(req, timeout=120))
+    try:
+        r = json.load(urllib.request.urlopen(req, timeout=120))
+    except urllib.error.HTTPError as e:
+        print("cloudflare error:", e.code, e.read()[:300])
+        raise
     img = Image.open(io.BytesIO(base64.b64decode(r["result"]["image"]))).convert("RGB")
     # the model draws a square picture: put it on a plain white canvas in the shot's shape (the drawings have white backgrounds)
     canvas = Image.new("RGB", (w, h), (255, 255, 255))

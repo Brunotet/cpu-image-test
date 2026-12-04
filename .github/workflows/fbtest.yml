@@ -11,10 +11,10 @@ jobs:
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_EMAIL: ${{ secrets.CF_EMAIL }}
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          echo "--- key-style auth, user lookup"
-          curl -s -m 30 -w "\nHTTP %{http_code}\n" -H "X-Auth-Email: $CF_EMAIL" -H "X-Auth-Key: $CF_API_TOKEN" https://api.cloudflare.com/client/v4/user | head -c 400
-          echo "--- bearer verify"
-          curl -s -m 30 -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer $CF_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | head -c 400
-          echo "--- flux, key-style"
-          curl -s -m 90 -w "\nHTTP %{http_code}\n" -X POST -H "X-Auth-Email: $CF_EMAIL" -H "X-Auth-Key: $CF_API_TOKEN" -H "Content-Type: application/json" -d '{"prompt":"a stick figure looking at a clock, white background","steps":4}' "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/ai/run/@cf/black-forest-labs/flux-1-schnell" | head -c 300
+          echo '[{"n":1,"p":"a stick figure looking at a clock","w":1080,"h":1920}]' > s.json
+          pip install -q gradio_client pillow
+          mkdir -p o
+          python3 tools/fallback_images.py s.json o 2>&1 | tail -8 | cut -c1-300
+          ls -la o
