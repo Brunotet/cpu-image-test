@@ -71,11 +71,13 @@ jobs:
         run: python3 tools/patch_kernel.py k
       - name: Run kernel
         run: |
-          kaggle kernels push -p k
+          # Kaggle refuses a new push while an earlier session of this kernel is still stuck in its queue: use the fallback then
+          if ! kaggle kernels push -p k; then echo "kernel push refused (an old session is probably still queued), using the fallback"; touch /tmp/fb; fi
           N=$(echo "$SHOTS_B64" | base64 -d | jq length)
           echo "expecting $N images"
           last=""
           for i in $(seq 1 390); do
+            [ -f /tmp/fb ] && break
             s=$(kaggle kernels status simoncreaty/episode-images-qwen 2>&1 | tail -1)
             if [ "$s" != "$last" ]; then echo "[$(( i * 20 / 60 )) min] $s"; last="$s"
             elif [ $(( i % 15 )) -eq 0 ]; then echo "[$(( i * 20 / 60 )) min] still: $s"; fi
