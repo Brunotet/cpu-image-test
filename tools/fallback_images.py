@@ -9,6 +9,9 @@ from PIL import Image
 STYLE = ", simple hand drawn stick figure cartoon, thick black outlines, flat colors, plain white background, no text"
 SPACE = "black-forest-labs/FLUX.1-schnell"
 
+CF_DEAD = False   # Cloudflare's free daily allowance is used up: stop asking it for the rest of the run
+HF_DEAD = False   # the anonymous Hugging Face space ran out of GPU quota
+
 def fit(v, lo=256, hi=1024):
     return max(lo, min(hi, (int(v) // 16) * 16))
 
@@ -25,7 +28,11 @@ def cf_image(prompt, n, attempt, w, h):
     try:
         r = json.load(urllib.request.urlopen(req, timeout=120))
     except urllib.error.HTTPError as e:
-        print("cloudflare error:", e.code, e.read()[:300])
+        body = e.read()[:300]
+        print("cloudflare error:", e.code, body)
+        global CF_DEAD
+        if e.code == 429 and (b"daily" in body or b"neurons" in body or b"allocation" in body):
+            CF_DEAD = True
         raise
     img = Image.open(io.BytesIO(base64.b64decode(r["result"]["image"]))).convert("RGB")
     # the model draws a square picture: put it on a plain white canvas in the shot's shape (the drawings have white backgrounds)
@@ -45,6 +52,7 @@ def client():
         return Client(SPACE, hf_token=tok) if tok else Client(SPACE)
 
 def main():
+    global CF_DEAD, HF_DEAD
     shots = json.load(open(sys.argv[1]))
     outdir = sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
@@ -65,9 +73,15 @@ def main():
         w, h = fit(w * k), fit(h * k)
         done = False
         for attempt in range(5):
+            if CF_DEAD and HF_DEAD:
+                break
+            im, used_hf = None, False
             try:
-                im = cf_image(prompt, n, attempt, w, h)
+                im = None if CF_DEAD else cf_image(prompt, n, attempt, w, h)
                 if im is None:
+                    if HF_DEAD:
+                        break
+                    used_hf = True
                     if c is None:
                         c = client()
                     res = c.predict(prompt[:900], 1000 + n * 7 + attempt, False, w, h, 4, api_name="/infer")
@@ -82,10 +96,18 @@ def main():
             except Exception as e:
                 msg = repr(e)[:160]
                 print("shot %02d attempt %d: %s" % (n, attempt + 1, msg), flush=True)
+                if CF_DEAD:
+                    print("cloudflare allowance used up, switching to the Hugging Face space", flush=True)
+                if used_hf and any(k in msg.lower() for k in ("quota", "exceeded", "unauthorized", "log in")):
+                    HF_DEAD = True
+                    print("hugging face space refuses more images (quota)", flush=True)
                 c = None
-                time.sleep(6 + attempt * 10)
+                time.sleep(2 if CF_DEAD else 6 + attempt * 10)
         if not done:
             print("shot %02d failed" % n)
+        if CF_DEAD and HF_DEAD:
+            print("no image provider left, stopping")
+            break
     print("fallback images: %d of %d" % (ok, len(shots)))
 
 if __name__ == "__main__":

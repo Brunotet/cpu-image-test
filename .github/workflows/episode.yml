@@ -82,8 +82,8 @@ jobs:
             case "$s" in
               *COMPLETE*|*ERROR*|*CANCEL*) break;;
             esac
-            # Kaggle sometimes keeps the kernel in its GPU queue for hours: after 60 minutes of waiting draw the images without it
-            if [ -n "$CF_API_TOKEN$HF_TOKEN" ] && [ "$i" -ge 180 ]; then case "$s" in *QUEUED*) echo "kernel still queued after 60 min, switching to the fallback"; touch /tmp/fb; break;; esac; fi
+            # Kaggle keeps the kernel in its GPU queue for hours (lately it never starts): after 10 minutes of waiting draw the images without it
+            if [ "$i" -ge 30 ]; then case "$s" in *QUEUED*) echo "kernel still queued after 10 min, switching to the fallback"; touch /tmp/fb; break;; esac; fi
             sleep 20
           done
           case "$s" in *COMPLETE*) ;; *) echo "kernel still $s after $(( i * 20 / 60 )) min";; esac
@@ -101,7 +101,7 @@ jobs:
         run: |
           N=$(echo "$SHOTS_B64" | base64 -d | jq length)
           got=$(find kout -name "*.jpg" 2>/dev/null | wc -l)
-          if [ "$got" -lt "$N" ] && [ -n "$CF_API_TOKEN$HF_TOKEN" ]; then
+          if [ "$got" -lt "$N" ]; then
             pip install -q gradio_client pillow
             mkdir -p kout
             echo "$SHOTS_B64" | base64 -d > shots_fb.json
