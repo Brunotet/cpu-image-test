@@ -7,8 +7,8 @@ START = time.time()
 def watchdog():
     while True:
         time.sleep(5)
-        if time.time() - START > 2700:
-            print('WATCHDOG: aborting after 2700 s to protect GPU quota', flush=True)
+        if time.time() - START > 1800:
+            print('WATCHDOG: aborting after 1800 s to protect GPU quota', flush=True)
             os._exit(2)
 threading.Thread(target=watchdog, daemon=True).start()
 os.makedirs(OUT, exist_ok=True)

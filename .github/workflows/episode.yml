@@ -1,4 +1,4 @@
-name: Episode images (Kaggle T4, Qwen)
+name: Episode images (Kaggle T4, Qwen then FLUX)
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 160
     env:
-      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN_2 }}
       EP: ${{ inputs.episode_id }}
       SHOTS_B64: ${{ inputs.shots_b64 }}
       CALLBACK_URL: ${{ inputs.callback_url }}
@@ -45,58 +45,12 @@ jobs:
           else
             echo "no real_url shots, skipping"
           fi
-      - name: Build kernel from the Qwen notebook
-        run: |
-          mkdir -p k
-          kaggle kernels pull simoncreaty/episode-images-qwen -p k -m
-          python3 - <<'PY'
-          import os, json
-          meta = json.load(open("k/kernel-metadata.json"))
-          code = os.path.join("k", meta["code_file"])
-          lines = open(code).read().split(chr(10))
-          idx = [i for i, l in enumerate(lines) if l.startswith("SHOTS = json.loads(")]
-          assert len(idx) == 1, "expected exactly one SHOTS line, found %d" % len(idx)
-          q = chr(34)
-          shots_b64 = os.environ["SHOTS_B64"]
-          if os.path.exists("real/shots_final.b64"):
-              shots_b64 = open("real/shots_final.b64").read().strip()
-              print("using shots with real-item references")
-          lines[idx[0]] = "SHOTS = json.loads(__import__(" + q + "base64" + q + ").b64decode(" + q + shots_b64 + q + ").decode())"
-          open(code, "w").write(chr(10).join(lines))
-          print("kernel", meta["id"], "file", meta["code_file"], "shots replaced")
-          PY
-      - name: Inject real-item reference into the kernel (no-op if not recognised)
-        if: hashFiles('real/shots_final.b64') != ''
+      - name: Kaggle chain (Qwen, then FLUX, same account)
         continue-on-error: true
-        run: python3 tools/patch_kernel.py k
-      - name: Run kernel
         run: |
-          # Kaggle refuses a new push while an earlier session of this kernel is still stuck in its queue: use the fallback then
-          if ! kaggle kernels push -p k; then echo "kernel push refused (an old session is probably still queued), using the fallback"; touch /tmp/fb; fi
-          N=$(echo "$SHOTS_B64" | base64 -d | jq length)
-          echo "expecting $N images"
-          last=""
-          for i in $(seq 1 390); do
-            [ -f /tmp/fb ] && break
-            s=$(kaggle kernels status simoncreaty/episode-images-qwen 2>&1 | tail -1)
-            if [ "$s" != "$last" ]; then echo "[$(( i * 20 / 60 )) min] $s"; last="$s"
-            elif [ $(( i % 15 )) -eq 0 ]; then echo "[$(( i * 20 / 60 )) min] still: $s"; fi
-            case "$s" in
-              *COMPLETE*|*ERROR*|*CANCEL*) break;;
-            esac
-            # Kaggle keeps the kernel in its GPU queue for hours (lately it never starts): after 10 minutes of waiting draw the images without it
-            if [ "$i" -ge 30 ]; then case "$s" in *QUEUED*) echo "kernel still queued after 10 min, switching to the fallback"; touch /tmp/fb; break;; esac; fi
-            sleep 20
-          done
-          case "$s" in *COMPLETE*) ;; *) echo "kernel still $s after $(( i * 20 / 60 )) min";; esac
-          for t in 1 2 3 4 5 6; do
-            [ -f /tmp/fb ] && break
-            rm -rf kout; mkdir -p kout
-            kaggle kernels output simoncreaty/episode-images-qwen -p kout 2>&1 | tail -n 3 || true
-            got=$(find kout -name "*.jpg" | wc -l); echo "attempt $t: $got of $N images"
-            [ "$got" -ge "$N" ] && break
-            sleep 30
-          done
+          mkdir -p kout
+          # Qwen first (gives up after 30 min in the queue), then FLUX (20 min); a kernel that gives up is deleted so it cannot start later and burn GPU
+          python3 tools/kaggle_chain.py kout
           find kout -type f | head -60
       - name: Fallback images (only when Kaggle gave fewer images than needed)
         continue-on-error: true
