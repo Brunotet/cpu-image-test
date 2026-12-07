@@ -1,0 +1,86 @@
+name: Kaggle new account (setup and tests)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "probe | push <kernel-dir-name> | status | logs <slug>"
+        required: true
+        default: "probe"
+        type: string
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN_2 }}
+      OLD_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q kaggle
+      - name: probe
+        if: startsWith(inputs.action, 'probe')
+        run: |
+          echo "--- my kernels"; kaggle kernels list --mine 2>&1 | head -20 || true
+          echo "--- sdk client methods"
+          python3 - <<'PY'
+          try:
+              import kagglesdk.kernels.services.kernels_api_service as s
+              print([m for m in dir(s.KernelsApiClient) if not m.startswith('_')])
+          except Exception as e:
+              print('sdk inspect failed', repr(e)[:200])
+          PY
+          echo "--- kernels push/delete help"
+          kaggle kernels push --help 2>&1 | head -30 || true
+          kaggle kernels delete --help 2>&1 | head -15 || true
+          echo "--- old sdcpp-build log (sd-cli flags)"
+          mkdir -p oldb
+          KAGGLE_API_TOKEN="$OLD_TOKEN" kaggle kernels output simoncreaty/sdcpp-build -p oldb 2>&1 | tail -2 || true
+          ls -la oldb | head
+          f=$(ls oldb/*.log 2>/dev/null | head -1)
+          if [ -n "$f" ]; then python3 - "$f" <<'PY'
+          import sys, json, re
+          raw = open(sys.argv[1]).read()
+          try:
+              txt = ''.join(e.get('data', '') for e in json.loads(raw))
+          except Exception:
+              txt = raw
+          m = re.search(r'##BEGIN clihelp(.*?)##END clihelp', txt, re.S)
+          h = m.group(1) if m else txt[-6000:]
+          for l in h.splitlines():
+              if re.search(r'clip|t5|flux|vae|offload|mmap|steps|cfg|sampling|diffusion|width|height|seed|llm|fa\b|flash', l, re.I): print(l[:170])
+          PY
+          fi
+      - name: push kernel
+        if: startsWith(inputs.action, 'push ')
+        run: |
+          k="${ACTION#push }"
+          kaggle kernels push -p "kaggle/$k"
+          slug=$(python3 -c "import json;print(json.load(open('kaggle/$k/kernel-metadata.json'))['id'])")
+          last=""
+          for i in $(seq 1 24); do
+            s=$(kaggle kernels status "$slug" 2>&1 | tail -1)
+            if [ "$s" != "$last" ]; then echo "[$(( i * 20 / 60 )) min] $s"; last="$s"; fi
+            case "$s" in *COMPLETE*|*ERROR*|*CANCEL*) break;; esac
+            sleep 20
+          done
+      - name: status
+        if: startsWith(inputs.action, 'status')
+        run: |
+          for k in sdcpp-build episode-images-qwen episode-images-flux; do echo -n "$k: "; kaggle kernels status creatyoasis/$k 2>&1 | tail -1; done
+      - name: logs
+        if: startsWith(inputs.action, 'logs ')
+        run: |
+          slug="${ACTION#logs }"
+          mkdir -p lg; kaggle kernels output "$slug" -p lg 2>&1 | tail -2 || true
+          ls -la lg | head
+          for f in lg/*.log; do [ -f "$f" ] && python3 - "$f" <<'PY'
+          import sys, json
+          raw = open(sys.argv[1]).read()
+          try: txt = ''.join(e.get('data', '') for e in json.loads(raw))
+          except Exception: txt = raw
+          print(txt[-7000:])
+          PY
+          done
