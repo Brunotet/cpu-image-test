@@ -117,6 +117,13 @@ jobs:
             case "$s" in *COMPLETE*|*ERROR*|*CANCEL*) break;; esac
             sleep 20
           done
+      - name: delete kernel
+        if: startsWith(inputs.action, 'delete ')
+        run: |
+          slug="${ACTION#delete }"
+          kaggle kernels status "$slug" 2>&1 | tail -1
+          kaggle kernels delete -y "$slug" 2>&1 | tail -3
+          kaggle kernels status "$slug" 2>&1 | tail -1
       - name: status
         if: startsWith(inputs.action, 'status')
         run: |
