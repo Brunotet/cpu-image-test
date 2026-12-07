@@ -88,6 +88,22 @@ jobs:
           for l in (m.group(1) if m else '').splitlines():
               if re.search(r'offload|mmap|clip-on|steps|cfg-scale|sampling-method|--width|--height|--seed|-W|-H|flash|vae-tiling|--threads', l): print(l[:170])
           PY
+      - name: probe3 (session ids)
+        if: startsWith(inputs.action, 'probe3')
+        run: |
+          python3 - <<'PY'
+          import kagglesdk.kernels.types.kernels_api_service as t
+          from kaggle.api.kaggle_api_extended import KaggleApi
+          api = KaggleApi(); api.authenticate()
+          for n in ('ApiGetKernelSessionStatusResponse', 'ApiSaveKernelResponse', 'ApiCreateKernelSessionResponse', 'ApiCancelKernelSessionResponse', 'ApiListKernelSessionOutputRequest'):
+              c = getattr(t, n, None)
+              print(n, [a for a in dir(c) if not a.startswith('_')][:40] if c else None)
+          with api.build_kaggle_client() as k:
+              r = k.kernels.kernels_api_client.get_kernel_session_status(t.ApiGetKernelSessionStatusRequest(user_name='creatyoasis', kernel_slug='sdcpp-build'))
+              print('STATUS', str(r)[:600])
+              r = k.kernels.kernels_api_client.get_accelerator_quota_statistics(t.ApiGetAcceleratorQuotaStatisticsRequest())
+              print('QUOTA', str(r)[:400])
+          PY
       - name: push kernel
         if: startsWith(inputs.action, 'push ')
         run: |
