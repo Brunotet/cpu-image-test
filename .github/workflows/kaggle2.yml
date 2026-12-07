@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q kaggle
       - name: probe
-        if: startsWith(inputs.action, 'probe')
+        if: inputs.action == 'probe'
         run: |
           echo "--- my kernels"; kaggle kernels list --mine 2>&1 | head -20 || true
           echo "--- sdk client methods"
@@ -53,6 +53,41 @@ jobs:
               if re.search(r'clip|t5|flux|vae|offload|mmap|steps|cfg|sampling|diffusion|width|height|seed|llm|fa\b|flash', l, re.I): print(l[:170])
           PY
           fi
+      - name: probe2 (sdk details, quota, flags)
+        if: startsWith(inputs.action, 'probe2')
+        run: |
+          python3 - <<'PY'
+          import inspect, os, json
+          import kagglesdk.kernels.services.kernels_api_service as s
+          print([m for m in dir(s.KernelsApiClient) if not m.startswith('_')])
+          import kagglesdk.kernels.types.kernels_api_service as t
+          for n in ('ApiCancelKernelSessionRequest', 'ApiGetAccelerratorQuotaStatisticsRequest', 'ApiGetAcceleratorQuotaStatisticsRequest', 'ApiCreateKernelSessionRequest', 'ApiGetKernelSessionStatusRequest'):
+              c = getattr(t, n, None)
+              if c:
+                  print(n, [a for a in dir(c) if not a.startswith('_') and not callable(getattr(c, a, None))][:20])
+          print(inspect.signature(s.KernelsApiClient.cancel_kernel_session))
+          from kagglesdk import KaggleClient
+          from kaggle.api.kaggle_api_extended import KaggleApi
+          api = KaggleApi(); api.authenticate()
+          try:
+              with api.build_kaggle_client() as k:
+                  r = k.kernels.kernels_api_client.get_accelerator_quota_statistics(t.ApiGetAcceleratorQuotaStatisticsRequest())
+                  print('QUOTA', str(r)[:800])
+          except Exception as e:
+              print('quota call failed', repr(e)[:300])
+          PY
+          echo "--- more sd-cli flags (old build log)"
+          mkdir -p oldb
+          KAGGLE_API_TOKEN="$OLD_TOKEN" kaggle kernels output simoncreaty/sdcpp-build -p oldb 2>&1 | tail -1 || true
+          python3 - <<'PY'
+          import json, re
+          raw = open('oldb/sdcpp-build.log').read()
+          try: txt = ''.join(e.get('data', '') for e in json.loads(raw))
+          except Exception: txt = raw
+          m = re.search(r'##BEGIN clihelp(.*?)##END clihelp', txt, re.S)
+          for l in (m.group(1) if m else '').splitlines():
+              if re.search(r'offload|mmap|clip-on|steps|cfg-scale|sampling-method|--width|--height|--seed|-W|-H|flash|vae-tiling|--threads', l): print(l[:170])
+          PY
       - name: push kernel
         if: startsWith(inputs.action, 'push ')
         run: |
