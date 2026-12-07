@@ -33,7 +33,10 @@ CL = grab([('comfyanonymous/flux_text_encoders', 'clip_l.safetensors')])
 T5 = grab([('comfyanonymous/flux_text_encoders', 't5xxl_fp8_e4m3fn.safetensors')])
 print('DOWNLOAD SECONDS', int(time.time() - t), flush=True)
 for nm in ('sd-cli', 'sd-server'):
-    c = glob.glob('/kaggle/input/**/bin/' + nm, recursive=True)
+    c = glob.glob('/kaggle/input/**/' + nm, recursive=True)
+    if not c:
+        for dp, dn, fn in os.walk('/kaggle/input'):
+            print('INPUT', dp, fn[:6], flush=True)
     print('found', nm, c, flush=True)
     if c:
         shutil.copy(c[0], W + '/bin/' + nm)
