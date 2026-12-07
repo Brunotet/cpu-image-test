@@ -125,7 +125,7 @@ jobs:
         if: startsWith(inputs.action, 'logs ')
         run: |
           slug="${ACTION#logs }"
-          mkdir -p lg; kaggle kernels output "$slug" -p lg 2>&1 | tail -2 || true
+          mkdir -p lg; timeout 300 kaggle kernels output "$slug" -p lg --file-pattern '.*\.log$' 2>&1 | tail -2 || true
           ls -la lg | head
           for f in lg/*.log; do [ -f "$f" ] && python3 - "$f" <<'PY'
           import sys, json
