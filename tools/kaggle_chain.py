@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Kaggle image chain on the new account.
+"""Kaggle image step on the FIRST Kaggle account (simoncreaty).
 
-1. episode-images-qwen  (Qwen-Image Turbo via stable-diffusion.cpp)  - gives up if it is still queued after QWEN_QUEUE_MIN minutes
-2. episode-images-flux  (FLUX.1-schnell via stable-diffusion.cpp)     - gives up if it is still queued after FLUX_QUEUE_MIN minutes
-The caller then uses Cloudflare / Hugging Face (tools/fallback_images.py) for whatever is still missing.
+episode-images-qwen (Qwen-Image Turbo via stable-diffusion.cpp) - gives up if it is still queued after QWEN_QUEUE_MIN minutes.
+The caller then uses Modal (tools/modal_images.py) and last FLUX via Cloudflare / Hugging Face (tools/fallback_images.py)
+for whatever is still missing.
 
 A kernel that gives up (queued too long, running too long) is deleted so it can never start later and burn GPU quota.
 Every push also carries a run time limit (-t) and the notebooks have their own watchdog.
@@ -22,7 +22,6 @@ import sys
 import time
 
 KOUT = sys.argv[1] if len(sys.argv) > 1 else "kout"
-USER = os.environ.get("KAGGLE_USER", "creatyoasis")
 SHOTS_B64 = os.environ["SHOTS_B64"]
 N = len(json.loads(base64.b64decode(SHOTS_B64)))
 if os.path.exists("real/shots_final.b64"):
@@ -32,7 +31,6 @@ if os.path.exists("real/shots_final.b64"):
 PLAN = [
     # name, minutes allowed in the queue, minutes allowed to run, push time limit in seconds
     ("episode-images-qwen", int(os.environ.get("QWEN_QUEUE_MIN", "30")), 50, 3000),
-    ("episode-images-flux", int(os.environ.get("FLUX_QUEUE_MIN", "20")), 35, 2000),
 ]
 
 
@@ -116,6 +114,10 @@ def fetch(slug, name):
 
 def try_kernel(name, qlim, rlim, tlimit):
     d, slug = build(name)
+    old = status(slug)
+    if old in ("QUEUED", "RUNNING", "NEW", "UNKNOWN"):
+        stop(slug, "an older session is still %s" % old)
+        time.sleep(15)
     log("=== %s: pushing (queue limit %d min, run limit %d min)" % (slug, qlim, rlim))
     p = run(["kaggle", "kernels", "push", "-p", d, "-t", str(tlimit)])
     out = ((p.stdout or "") + (p.stderr or "")).strip()

@@ -1,5 +1,5 @@
 {
-  "id": "creatyoasis/episode-images-qwen",
+  "id": "simoncreaty/episode-images-qwen",
   "title": "episode images qwen",
   "code_file": "episode-images-qwen.py",
   "language": "python",
@@ -11,10 +11,10 @@
   "keywords": [
     "gpu"
   ],
-  "dataset_sources": [
-    "creatyoasis/sdcpp-bin"
+  "dataset_sources": [],
+  "kernel_sources": [
+    "simoncreaty/sdcpp-build"
   ],
-  "kernel_sources": [],
   "competition_sources": [],
   "model_sources": [],
   "machine_shape": "NvidiaTeslaT4"

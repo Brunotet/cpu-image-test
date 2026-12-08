@@ -1,4 +1,4 @@
-name: Episode images (Kaggle T4, Qwen then FLUX)
+name: Episode images (Kaggle Qwen, then Modal Qwen, then FLUX)
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 160
     env:
-      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN_2 }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       EP: ${{ inputs.episode_id }}
       SHOTS_B64: ${{ inputs.shots_b64 }}
       CALLBACK_URL: ${{ inputs.callback_url }}
@@ -45,14 +47,27 @@ jobs:
           else
             echo "no real_url shots, skipping"
           fi
-      - name: Kaggle chain (Qwen, then FLUX, same account)
+      - name: Kaggle (first account, Qwen)
         continue-on-error: true
         run: |
           mkdir -p kout
-          # Qwen first (gives up after 30 min in the queue), then FLUX (20 min); a kernel that gives up is deleted so it cannot start later and burn GPU
+          # Qwen on the first Kaggle account; gives up after 30 min in the queue and the kernel is deleted so it cannot start later and burn GPU
           python3 tools/kaggle_chain.py kout
           find kout -type f | head -60
-      - name: Fallback images (only when Kaggle gave fewer images than needed)
+      - name: Modal fallback (Qwen-Image 2.1, batched)
+        continue-on-error: true
+        run: |
+          N=$(echo "$SHOTS_B64" | base64 -d | jq length)
+          got=$(find kout -name "*.jpg" 2>/dev/null | wc -l)
+          if [ "$got" -lt "$N" ]; then
+            pip install -q requests pillow
+            mkdir -p kout
+            echo "$SHOTS_B64" | base64 -d > shots_fb.json
+            python3 tools/modal_images.py shots_fb.json kout
+          else
+            echo "Modal not needed ($got of $N images from Kaggle)"
+          fi
+      - name: FLUX fallback (Cloudflare / Hugging Face, only for what is still missing)
         continue-on-error: true
         run: |
           N=$(echo "$SHOTS_B64" | base64 -d | jq length)
@@ -63,7 +78,7 @@ jobs:
             echo "$SHOTS_B64" | base64 -d > shots_fb.json
             python3 tools/fallback_images.py shots_fb.json kout
           else
-            echo "no fallback needed ($got of $N images)"
+            echo "no FLUX fallback needed ($got of $N images)"
           fi
       - name: Paste real items over generated images
         continue-on-error: true
