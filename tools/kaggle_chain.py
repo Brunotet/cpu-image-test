@@ -56,7 +56,7 @@ def quota_left():
         with api.build_kaggle_client() as k:
             r = k.kernels.kernels_api_client.get_accelerator_quota_statistics(t.ApiGetAcceleratorQuotaStatisticsRequest())
         g = r.to_dict().get("gpuQuota", {})
-        sec = lambda v: float(str(v).rstrip("s") or 0)
+        sec = lambda v: float((re.findall(r"\d+(?:\.\d+)?", str(v)) or ["0"])[0])
         left = sec(g.get("totalTimeAllowed", 0)) - sec(g.get("timeUsed", 0)) - sec(g.get("timeReserved", 0))
         log("GPU quota: used %ss of %ss, refresh %s" % (g.get("timeUsed"), g.get("totalTimeAllowed"), r.to_dict().get("quotaRefreshTime")))
         return left
