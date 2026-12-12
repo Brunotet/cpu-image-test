@@ -36,17 +36,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q kaggle
-      - name: Prepare real items (download, rembg cutout)
-        continue-on-error: true
-        run: |
-          mkdir -p real
-          echo "$SHOTS_B64" | base64 -d > real/shots_in.json
-          if jq -e 'any(.[]; .real_url != null and .real_url != "")' real/shots_in.json >/dev/null 2>&1; then
-            pip install -q "rembg[cpu]" requests pillow numpy
-            python3 tools/real_item.py prepare --shots real/shots_in.json --work real
-          else
-            echo "no real_url shots, skipping"
-          fi
       - name: Kaggle (first account, Qwen)
         continue-on-error: true
         run: |
@@ -79,12 +68,6 @@ jobs:
             python3 tools/fallback_images.py shots_fb.json kout
           else
             echo "no FLUX fallback needed ($got of $N images)"
-          fi
-      - name: Paste real items over generated images
-        continue-on-error: true
-        run: |
-          if [ -f real/manifest.json ]; then
-            python3 tools/real_item.py composite --work real --kout kout --ep-dir "episodes/$EP"
           fi
       - name: Commit images
         run: |
