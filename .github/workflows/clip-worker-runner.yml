@@ -1,0 +1,159 @@
+name: Clip worker (GitHub runner)
+on:
+  workflow_dispatch:
+    inputs:
+      reg_put:
+        description: presigned R2 URL where the worker address is written
+        required: false
+        default: ''
+      reg_put_job:
+        description: presigned R2 URL for this job's own address file
+        required: false
+        default: ''
+      video_put:
+        description: presigned R2 URL where source.mp4 is uploaded once downloaded
+        required: false
+        default: ''
+      analysis_put:
+        description: presigned R2 URL where analysis.json is uploaded once the transcript exists
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: clip-worker-runner-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      WORKER_API_KEY: ${{ secrets.CLIP_WORKER_API_KEY }}
+      N8N_HOOK: ${{ secrets.CLIP_N8N_TUNNEL_WEBHOOK }}
+      REG_PUT: ${{ github.event.inputs.reg_put }}
+      REG_PUT_JOB: ${{ github.event.inputs.reg_put_job }}
+      VIDEO_PUT: ${{ github.event.inputs.video_put }}
+      ANALYSIS_PUT: ${{ github.event.inputs.analysis_put }}
+      YT_COOKIES_RAW: ${{ secrets.CLIP_YT_COOKIE }}
+      FB_COOKIES_RAW: ${{ secrets.CLIP_FB_COOKIE }}
+      WHISPER_DEVICE: cpu
+      WHISPER_MODEL: small
+      JOBS_DIR: /tmp/jobs
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install worker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          git clone --depth 1 https://github.com/Brunotet/clip-engine.git app-src
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q fastapi 'uvicorn[standard]' -U 'yt-dlp[default]' deno whisperx 'scenedetect[opencv-headless]' soundfile
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O cloudflared
+          chmod +x cloudflared
+      - name: Run worker until idle
+        run: |
+          python3 - <<'PY'
+          import os, re, sys, json, time, subprocess, urllib.request
+          from pathlib import Path
+          def to_netscape(raw, domain):
+              raw = raw.strip()
+              if raw.lower().startswith("cookie:"):
+                  raw = raw[7:].strip()
+              if not raw or "\t" in raw:
+                  return raw
+              lines = []
+              for part in raw.split(";"):
+                  if "=" not in part:
+                      continue
+                  k, v = part.strip().split("=", 1)
+                  lines.append("\t".join([domain, "TRUE", "/", "TRUE", "2147483647", k, v]))
+              return "\n".join(lines)
+          yt = to_netscape(os.environ.get("YT_COOKIES_RAW", ""), ".youtube.com")
+          fb = to_netscape(os.environ.get("FB_COOKIES_RAW", ""), ".facebook.com")
+          body_lines = ["# Netscape HTTP Cookie File"]
+          for blk in (yt, fb):
+              if blk:
+                  body_lines += [l for l in blk.split("\n") if l and not l.startswith("# Netscape")]
+          raw = "\n".join(body_lines) if len(body_lines) > 1 else ""
+          env = dict(os.environ, YT_COOKIES_TXT=raw)
+          Path(env["JOBS_DIR"]).mkdir(parents=True, exist_ok=True)
+          api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"], cwd="app-src", env=env, stdout=open("api.log", "w"), stderr=subprocess.STDOUT)
+          import threading
+          def start_tunnel():
+              for attempt in range(1, 9):
+                  t = subprocess.Popen(["./cloudflared", "tunnel", "--url", "http://localhost:8002", "--no-autoupdate"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                  found = None
+                  deadline = time.time() + 90
+                  for line in t.stdout:
+                      print("cloudflared:", line.rstrip()[:200])
+                      m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
+                      if m:
+                          found = m.group(0)
+                          break
+                      if time.time() > deadline:
+                          break
+                  if found:
+                      threading.Thread(target=lambda: [None for _ in t.stdout], daemon=True).start()
+                      return t, found
+                  print("tunnel attempt", attempt, "failed, retrying")
+                  try:
+                      t.terminate()
+                  except Exception:
+                      pass
+                  time.sleep(10 * attempt)
+              return None, None
+          tun, url = start_tunnel()
+          if not url:
+              print("no tunnel after retries, giving up")
+              api.terminate()
+              sys.exit(1)
+          print("WORKER URL:", url)
+          time.sleep(3)
+          body = json.dumps({"worker_url": url, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}).encode()
+          for var in ("REG_PUT_JOB", "REG_PUT"):
+              if os.environ.get(var):
+                  req = urllib.request.Request(os.environ[var], data=body, method="PUT", headers={"Content-Type": "application/json", "Cache-Control": "no-store, max-age=0"})
+                  print("registry written:", var, urllib.request.urlopen(req, timeout=30).status)
+          if os.environ.get("N8N_HOOK"):
+              try:
+                  req = urllib.request.Request(os.environ["N8N_HOOK"], data=body, headers={"Content-Type": "application/json"})
+                  print("n8n notified:", urllib.request.urlopen(req, timeout=30).status)
+              except Exception as ex:
+                  print("n8n notify skipped:", ex)
+          IDLE = 15 * 60
+          def push(path, url):
+              r = subprocess.run(["curl", "-sS", "-f", "-X", "PUT", "-T", str(path), url], capture_output=True, text=True, timeout=3000)
+              print("upload", Path(path).name, "rc", r.returncode, r.stderr[-200:])
+              return r.returncode == 0
+          sent = set()
+          last = time.time()
+          while api.poll() is None:
+              time.sleep(20)
+              now = time.time()
+              vu = os.environ.get("VIDEO_PUT")
+              for p in Path(os.environ["JOBS_DIR"]).rglob("source.mp4"):
+                  if vu and ("v", str(p)) not in sent and now - p.stat().st_mtime > 30:
+                      if push(p, vu):
+                          sent.add(("v", str(p)))
+                          last = now
+              au = os.environ.get("ANALYSIS_PUT")
+              for p in Path(os.environ["JOBS_DIR"]).rglob("analysis.json"):
+                  if au and ("a", str(p)) not in sent:
+                      try:
+                          ok = bool(json.loads(p.read_text()).get("transcript"))
+                      except Exception:
+                          ok = False
+                      if ok and push(p, au):
+                          sent.add(("a", str(p)))
+                          last = now
+              busy = any('"state": "running"' in p.read_text() for p in Path(os.environ["JOBS_DIR"]).rglob("status.json")) or os.getloadavg()[0] > 1.0
+              if busy:
+                  last = now
+              if not busy and now - max(last, os.path.getmtime("api.log")) > IDLE:
+                  print("idle shutdown")
+                  break
+          api.terminate()
+          tun.terminate()
+          PY

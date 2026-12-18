@@ -1,0 +1,5 @@
+input duration 119.9 s
+pass 0 gaps: [(5.574562, 6.238812)]
+removed silence 5.6-6.2 s
+pass 1 gaps: []
+final duration 117.7 s, remaining gaps: 0
