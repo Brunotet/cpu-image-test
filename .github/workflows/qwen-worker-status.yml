@@ -1,0 +1,15 @@
+name: Qwen worker status (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN_MUSIC }}
+    steps:
+      - run: pip install -q kaggle
+      - name: Kernel status
+        run: kaggle kernels status brunotet/qwen-worker 2>&1 | tail -3
