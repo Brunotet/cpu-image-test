@@ -1,0 +1,59 @@
+[{"stream_name":"stdout","time":1.287173516,"data":"GPU 0: Tesla T4 (UUID: GPU-bb2a694b-a84d-cf1d-b2c1-8d0ff5e048e1)\n"}
+,{"stream_name":"stdout","time":1.287217468,"data":"GPU 1: Tesla T4 (UUID: GPU-e30275a9-b1d7-e27e-8c75-c23a2905ab66)\n"}
+,{"stream_name":"stdout","time":1.318419987,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":1.318445807,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":1.322848215,"data":"4\n"}
+,{"stream_name":"stderr","time":6.477602347,"data":"/usr/local/lib/python3.13/dist-packages/huggingface_hub/constants.py:302: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.\n"}
+,{"stream_name":"stderr","time":6.477634677,"data":"  warnings.warn(\n"}
+,{"stream_name":"stderr","time":7.056382257,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":67.587110219,"data":"DOWNLOAD SECONDS 66\n"}
+,{"stream_name":"stdout","time":74.955563402,"data":"found sd-cli ['/kaggle/input/notebooks/simoncreaty/sdcpp-build/bin/sd-cli']\n"}
+,{"stream_name":"stdout","time":75.918096773,"data":"found sd-server ['/kaggle/input/notebooks/simoncreaty/sdcpp-build/bin/sd-server']\n"}
+,{"stream_name":"stdout","time":131.552800476,"data":"SRV 01 gpu0 46.6 s (t=130)\n"}
+,{"stream_name":"stdout","time":131.971503773,"data":"SRV 02 gpu1 47.0 s (t=130)\n"}
+,{"stream_name":"stdout","time":163.639470352,"data":"SRV 03 gpu0 32.1 s (t=162)\n"}
+,{"stream_name":"stdout","time":165.22509584,"data":"SRV 04 gpu1 33.3 s (t=163)\n"}
+,{"stream_name":"stdout","time":196.948515064,"data":"SRV 05 gpu0 33.3 s (t=195)\n"}
+,{"stream_name":"stdout","time":200.470174839,"data":"SRV 06 gpu1 35.2 s (t=199)\n"}
+,{"stream_name":"stdout","time":231.063211291,"data":"SRV 07 gpu0 34.1 s (t=229)\n"}
+,{"stream_name":"stdout","time":236.599159472,"data":"SRV 08 gpu1 36.1 s (t=235)\n"}
+,{"stream_name":"stdout","time":264.37368306,"data":"SRV 09 gpu0 33.3 s (t=263)\n"}
+,{"stream_name":"stdout","time":271.593341441,"data":"SRV 10 gpu1 35.0 s (t=270)\n"}
+,{"stream_name":"stdout","time":298.122496368,"data":"SRV 11 gpu0 33.7 s (t=296)\n"}
+,{"stream_name":"stdout","time":307.424408308,"data":"SRV 12 gpu1 35.8 s (t=306)\n"}
+,{"stream_name":"stdout","time":331.807686574,"data":"SRV 13 gpu0 33.7 s (t=330)\n"}
+,{"stream_name":"stdout","time":342.672589668,"data":"SRV 14 gpu1 35.2 s (t=341)\n"}
+,{"stream_name":"stdout","time":365.375846841,"data":"SRV 15 gpu0 33.6 s (t=364)\n"}
+,{"stream_name":"stdout","time":378.18517251,"data":"SRV 16 gpu1 35.5 s (t=376)\n"}
+,{"stream_name":"stdout","time":398.912398156,"data":"SRV 17 gpu0 33.5 s (t=397)\n"}
+,{"stream_name":"stdout","time":413.518166818,"data":"SRV 18 gpu1 35.3 s (t=412)\n"}
+,{"stream_name":"stdout","time":432.501295323,"data":"SRV 19 gpu0 33.6 s (t=431)\n"}
+,{"stream_name":"stdout","time":448.9860332,"data":"SRV 20 gpu1 35.5 s (t=447)\n"}
+,{"stream_name":"stdout","time":466.107145002,"data":"SRV 21 gpu0 33.6 s (t=464)\n"}
+,{"stream_name":"stdout","time":484.499521917,"data":"SRV 22 gpu1 35.5 s (t=483)\n"}
+,{"stream_name":"stdout","time":499.52980559,"data":"SRV 23 gpu0 33.4 s (t=498)\n"}
+,{"stream_name":"stdout","time":519.887978834,"data":"SRV 24 gpu1 35.4 s (t=518)\n"}
+,{"stream_name":"stdout","time":533.070508957,"data":"SRV 25 gpu0 33.5 s (t=531)\n"}
+,{"stream_name":"stdout","time":555.324937382,"data":"SRV 26 gpu1 35.4 s (t=554)\n"}
+,{"stream_name":"stdout","time":566.431759309,"data":"SRV 27 gpu0 33.4 s (t=565)\n"}
+,{"stream_name":"stdout","time":590.513741849,"data":"SRV 28 gpu1 35.2 s (t=589)\n"}
+,{"stream_name":"stdout","time":599.951587749,"data":"SRV 29 gpu0 33.5 s (t=598)\n"}
+,{"stream_name":"stdout","time":625.953937134,"data":"SRV 30 gpu1 35.4 s (t=624)\n"}
+,{"stream_name":"stdout","time":633.528564679,"data":"SRV 31 gpu0 33.6 s (t=632)\n"}
+,{"stream_name":"stdout","time":661.491919565,"data":"SRV 32 gpu1 35.5 s (t=660)\n"}
+,{"stream_name":"stdout","time":667.142849179,"data":"SRV 33 gpu0 33.6 s (t=665)\n"}
+,{"stream_name":"stdout","time":696.857035336,"data":"SRV 34 gpu1 35.4 s (t=695)\n"}
+,{"stream_name":"stdout","time":696.857262434,"data":"server gpu1 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":700.714254312,"data":"SRV 35 gpu0 33.6 s (t=699)\n"}
+,{"stream_name":"stdout","time":700.715068324,"data":"server gpu0 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":700.715091069,"data":"SERVER PHASE SECONDS 699\n"}
+,{"stream_name":"stdout","time":700.715096066,"data":"LEFT FOR CLI FALLBACK 0\n"}
+,{"stream_name":"stdout","time":701.898864603,"data":"IMAGES 35 of 35\n"}
+,{"stream_name":"stdout","time":701.898922964,"data":"TOTAL 700 s\n"}
+,{"stream_name":"stderr","time":704.37713451,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":704.377166239,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":704.721439559,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":704.721466627,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":705.976848518,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":707.160603637,"data":"[NbConvertApp] Writing 348550 bytes to __results__.html\n"}
+]
