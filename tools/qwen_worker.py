@@ -2,6 +2,8 @@ import json
 import os
 import re
 import time
+import gc
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import requests
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
@@ -62,6 +64,8 @@ class Lane:
         prompt = self.tok.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
         )
+        gc.collect()
+        torch.cuda.empty_cache()
         inputs = self.tok(prompt, return_tensors="pt").to("cuda:0")
         kw = dict(max_new_tokens=max_new, repetition_penalty=1.05)
         if temperature > 0:
@@ -71,8 +75,16 @@ class Lane:
         torch.cuda.reset_peak_memory_stats(0)
         torch.cuda.synchronize(0)
         start = time.time()
-        with torch.no_grad():
-            out = self.model.generate(**inputs, **kw)
+        try:
+            with torch.no_grad():
+                out = self.model.generate(**inputs, **kw)
+        except torch.cuda.OutOfMemoryError:
+            print("[%s] out of memory, clearing the cache and retrying once" % self.name, flush=True)
+            gc.collect()
+            torch.cuda.empty_cache()
+            kw["max_new_tokens"] = min(int(max_new), 1800)
+            with torch.no_grad():
+                out = self.model.generate(**inputs, **kw)
         torch.cuda.synchronize(0)
         gen = out[0][inputs["input_ids"].shape[1]:]
         stats.add(time.time() - start, int(len(gen)))
@@ -185,6 +197,8 @@ class Lane:
                 json={"job_id": job["job_id"], "result": result, "qa": qa, "model": self.tag}, timeout=120,
             )
             print("[%s] done %s %s" % (self.name, resp.status_code, qa), flush=True)
+            gc.collect()
+            torch.cuda.empty_cache()
 
 
 LANE = os.environ.get("LANE", "strong")
