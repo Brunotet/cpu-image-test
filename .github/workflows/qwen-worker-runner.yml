@@ -31,7 +31,7 @@ jobs:
           mkdir -p k
           python tools/build_qwen_kernel.py
           cat > k/kernel-metadata.json <<'JSON'
-          {"id":"brunotet/qwen-worker","title":"Qwen worker","code_file":"launcher.py","language":"python","kernel_type":"script","is_private":true,"enable_gpu":true,"enable_internet":true,"machine_shape":"NvidiaTeslaP100","dataset_sources":[],"kernel_sources":[],"competition_sources":[],"model_sources":[]}
+          {"id":"brunotet/qwen-worker","title":"Qwen worker","code_file":"launcher.py","language":"python","kernel_type":"script","is_private":true,"enable_gpu":true,"enable_internet":true,"machine_shape":"NvidiaTeslaT4","dataset_sources":[],"kernel_sources":[],"competition_sources":[],"model_sources":[]}
           JSON
           kaggle kernels push -p k
       - name: Confirm the notebook started
