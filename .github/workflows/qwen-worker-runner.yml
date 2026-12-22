@@ -26,7 +26,17 @@ jobs:
       - run: pip install -q kaggle
       - name: Mask the secret
         run: echo "::add-mask::$TM_SECRET"
+      - name: Skip if the notebook is already queued or running
+        id: chk
+        run: |
+          s=$(kaggle kernels status brunotet/qwen-worker 2>&1 | tail -1); echo "$s"
+          case "$s" in
+            *QUEUED*|*RUNNING*)
+              echo "Already queued or running: not pushing again (each extra push adds a queued Kaggle session and hits the 2-session cap)."
+              echo "skip=true" >> "$GITHUB_OUTPUT";;
+          esac
       - name: Build and push the Qwen worker kernel
+        if: steps.chk.outputs.skip != 'true'
         run: |
           mkdir -p k
           python tools/build_qwen_kernel.py
@@ -35,6 +45,7 @@ jobs:
           JSON
           kaggle kernels push -p k
       - name: Confirm the notebook started
+        if: steps.chk.outputs.skip != 'true'
         run: |
           for i in $(seq 1 12); do
             s=$(kaggle kernels status brunotet/qwen-worker 2>&1 | tail -1); echo "$s"
