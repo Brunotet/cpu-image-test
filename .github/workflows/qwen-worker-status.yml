@@ -6,10 +6,31 @@ permissions:
 jobs:
   status:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN_MUSIC }}
     steps:
       - run: pip install -q kaggle
-      - name: Kernel status
+      - name: Worker kernel status
         run: kaggle kernels status brunotet/qwen-worker 2>&1 | tail -3
+      - name: Every kernel on this account and its state
+        run: |
+          set +e
+          kaggle kernels list --mine --page-size 100 -v > /tmp/k.csv 2>&1
+          python3 - <<'PY'
+          import csv,subprocess
+          rows=list(csv.DictReader(open('/tmp/k.csv')))
+          print("kernels:",len(rows))
+          for r in rows:
+              ref=r.get('ref','')
+              s=subprocess.run(['kaggle','kernels','status',ref],capture_output=True,text=True)
+              print(ref,'|',r.get('lastRunTime',''),'|',(s.stdout+s.stderr).strip().replace('\n',' ')[:140])
+          PY
+      - name: Last worker log (secret removed)
+        run: |
+          set +e
+          mkdir -p o
+          kaggle kernels output brunotet/qwen-worker -p o 2>&1 | tail -3
+          ls -la o
+          for f in o/*.log; do [ -f "$f" ] && tail -c 4000 "$f" | sed -E 's/tm_[0-9a-f]{20,}/REDACTED/g'; done
+          true
