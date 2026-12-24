@@ -2,8 +2,6 @@ import json
 import os
 import re
 import time
-import gc
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import requests
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
@@ -25,6 +23,63 @@ BANNED = re.compile(
     re.IGNORECASE,
 )
 CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+SENT_SPLIT = re.compile(
+    r"(?<=[.!?\u2026])[\"\u201d\u2019')\]]*\s+(?=[\"\u201c\u2018'(\[]?[A-Z0-9\u00c0-\u00de\u00bf\u00a1])"
+)
+CJK_SPLIT = re.compile(r"(?<=[\u3002\uff01\uff1f!?])")
+
+
+def split_sentences(par, lang):
+    par = par.strip()
+    if not par:
+        return []
+    if lang in ("ja", "zh"):
+        parts = [p.strip() for p in CJK_SPLIT.split(par) if p.strip()]
+    else:
+        parts = [p.strip() for p in SENT_SPLIT.split(par) if p.strip()]
+    return parts or [par]
+
+
+def parse_numbered(text, n):
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"^\s*(\d{1,3})\s*[.)\]:\-]\s*(.*)$", line)
+        if m:
+            out[int(m.group(1))] = m.group(2).strip()
+        elif out and line.strip():
+            last = max(out)
+            out[last] = (out[last] + " " + line.strip()).strip()
+    if sorted(out) != list(range(1, n + 1)):
+        return None
+    if any(not out[i] for i in out):
+        return None
+    return [out[i] for i in range(1, n + 1)]
+
+
+def line_ok(src, out, lang):
+    if not out.strip() or CJK.search(out):
+        return False
+    cjk = lang in ("ja", "zh")
+    sn = len(src) if cjk else len(src.split())
+    on = len(out.split())
+    if sn < 4:
+        return on >= 1
+    ratio = on / sn
+    lo, hi = (0.25, 2.8) if cjk else (0.55, 2.3)
+    return lo <= ratio <= hi
+
+
+def pack(sents, start, lang):
+    cjk = lang in ("ja", "zh")
+    cap = 420 if cjk else 150
+    batch, size = [], 0
+    for s in sents[start:]:
+        n = len(s) if cjk else len(s.split())
+        if batch and (size + n > cap or len(batch) >= 6):
+            break
+        batch.append(s)
+        size += n
+    return batch
 
 
 class Stats:
@@ -64,8 +119,6 @@ class Lane:
         prompt = self.tok.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
         )
-        gc.collect()
-        torch.cuda.empty_cache()
         inputs = self.tok(prompt, return_tensors="pt").to("cuda:0")
         kw = dict(max_new_tokens=max_new, repetition_penalty=1.05)
         if temperature > 0:
@@ -75,87 +128,84 @@ class Lane:
         torch.cuda.reset_peak_memory_stats(0)
         torch.cuda.synchronize(0)
         start = time.time()
-        try:
-            with torch.no_grad():
-                out = self.model.generate(**inputs, **kw)
-        except torch.cuda.OutOfMemoryError:
-            print("[%s] out of memory, clearing the cache and retrying once" % self.name, flush=True)
-            gc.collect()
-            torch.cuda.empty_cache()
-            kw["max_new_tokens"] = min(int(max_new), 1800)
-            with torch.no_grad():
-                out = self.model.generate(**inputs, **kw)
+        with torch.no_grad():
+            out = self.model.generate(**inputs, **kw)
         torch.cuda.synchronize(0)
         gen = out[0][inputs["input_ids"].shape[1]:]
         stats.add(time.time() - start, int(len(gen)))
         text = self.tok.decode(gen, skip_special_tokens=True)
         return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
-    def split_chunks(self, text, lang, limit_words=320, limit_chars=650):
-        paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-        cjk = lang in ("ja", "zh")
-        chunks, cur, size = [], [], 0
-        for p in paras:
-            n = len(p) if cjk else len(p.split())
-            cap = limit_chars if cjk else limit_words
-            if cur and size + n > cap:
-                chunks.append("\n\n".join(cur))
-                cur, size = [], 0
-            cur.append(p)
-            size += n
-        if cur:
-            chunks.append("\n\n".join(cur))
-        return chunks
-
-    def translate_chunk(self, chunk, lang, title, context, temperature, stats):
+    def translate_batch(self, batch, lang, title, context, temperature, stats):
         system = (
-            "You are a careful literary translator. Translate the passage faithfully into natural, "
-            "clear English that reads well aloud. Keep the paragraph breaks. Keep every name, number "
-            "and event. Do not add, remove or explain anything. Output only the English translation."
+            "You are a verbatim literary translator. Translate EVERY numbered line into English, giving exactly one "
+            "English line per input line with the same number. Never merge, skip, shorten, summarise, reorder or add "
+            "lines. Translate every detail completely and keep all names and numbers. Output only the numbered English lines."
         )
         user = "Story title: " + title + "\nSource language: " + LANG_NAMES.get(lang, lang) + "\n"
         if context:
-            user += "\nFor continuity only, the end of the previous translated part (do not repeat it):\n" + context + "\n"
-        user += "\nTranslate this passage:\n\n" + chunk
+            user += "\nFor continuity only, the end of the previous translated text (do not repeat it):\n" + context + "\n"
+        user += "\nLines to translate:\n" + "\n".join("%d. %s" % (i + 1, s) for i, s in enumerate(batch))
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        n_in = len(self.tok(chunk)["input_ids"])
-        return self.generate(messages, min(int(n_in * 1.4) + 200, 3000), temperature, stats)
+        n_in = sum(len(self.tok(s)["input_ids"]) for s in batch)
+        return self.generate(messages, min(int(n_in * 1.7) + 60 * len(batch), 2200), temperature, stats)
 
-    def check_chunk(self, src, out, lang):
-        flags = []
-        if not out.strip():
-            return ["empty"]
-        if CJK.search(out):
-            flags.append("source-script-left")
-        src_n = len(src) if lang in ("ja", "zh") else len(src.split())
-        ratio = len(out.split()) / max(src_n, 1)
-        lo, hi = (0.15, 1.6) if lang in ("ja", "zh") else (0.6, 1.8)
-        if ratio < lo or ratio > hi:
-            flags.append("length-ratio-%.2f" % ratio)
-        if lang not in ("ja", "zh") and sorted(re.findall(r"\d+", src)) != sorted(re.findall(r"\d+", out)):
-            flags.append("numbers-differ")
-        if BANNED.search(out):
-            flags.append("banned-term")
-        return flags
+    def translate_sentences(self, sents, lang, title, context, stats, report):
+        out = []
+        i = 0
+        while i < len(sents):
+            batch = pack(sents, i, lang)
+            res = None
+            for temperature in (0.0, 0.3):
+                raw = self.translate_batch(batch, lang, title, context, temperature, stats)
+                parsed = parse_numbered(raw, len(batch))
+                if parsed and all(line_ok(s, t, lang) for s, t in zip(batch, parsed)):
+                    res = parsed
+                    break
+                report["retries"] += 1
+            if res is None:
+                res = []
+                for s in batch:
+                    best = None
+                    for temperature in (0.0, 0.3):
+                        raw = self.translate_batch([s], lang, title, context, temperature, stats)
+                        parsed = parse_numbered(raw, 1)
+                        cand = parsed[0] if parsed else raw.strip()
+                        if parsed and line_ok(s, cand, lang):
+                            best = cand
+                            break
+                        best = best or cand
+                    if not best or not line_ok(s, best, lang):
+                        report["bad"].append(s[:40])
+                    res.append(best or "")
+            out.extend(res)
+            i += len(batch)
+        return out
 
     def translate_job(self, job, stats):
         lang = job["lang"]
-        chunks = self.split_chunks(job["text"], lang)
-        results, all_flags, context = [], [], ""
-        for i, ch in enumerate(chunks):
-            best, best_flags = None, None
-            for temperature in (0.0, 0.3):
-                out = self.translate_chunk(ch, lang, job["title"], context, temperature, stats)
-                flags = self.check_chunk(ch, out, lang)
-                if best is None or len(flags) < len(best_flags):
-                    best, best_flags = out, flags
-                if not flags:
-                    break
-            results.append(best)
-            context = best[-600:]
-            if best_flags:
-                all_flags.append("part%d:%s" % (i + 1, ",".join(best_flags)))
-        return "\n\n".join(results), ("ok" if not all_flags else "review " + " | ".join(all_flags))
+        paras = [p for p in re.split(r"\n\s*\n", job["text"]) if p.strip()]
+        report = {"retries": 0, "bad": []}
+        result_paras, src_total, out_total, context = [], 0, 0, ""
+        for p in paras:
+            sents = split_sentences(p, lang)
+            src_total += len(sents)
+            en = self.translate_sentences(sents, lang, job["title"], context, stats, report)
+            out_total += len([e for e in en if e.strip()])
+            result_paras.append(" ".join(en).strip())
+            context = result_paras[-1][-500:]
+        joined = "\n\n".join(result_paras)
+        flags = []
+        if out_total != src_total:
+            flags.append("sentence-count %d/%d" % (out_total, src_total))
+        if report["bad"]:
+            flags.append("weak lines: " + "; ".join(report["bad"][:5]))
+        if BANNED.search(joined):
+            flags.append("banned-term")
+        qa = "ok sentences=%d retries=%d" % (src_total, report["retries"])
+        if flags:
+            qa = "review " + " | ".join(flags) + " | sentences=%d retries=%d" % (src_total, report["retries"])
+        return joined, qa
 
     def chat_job(self, job, stats):
         req = json.loads(job["text"])
@@ -197,14 +247,13 @@ class Lane:
                 json={"job_id": job["job_id"], "result": result, "qa": qa, "model": self.tag}, timeout=120,
             )
             print("[%s] done %s %s" % (self.name, resp.status_code, qa), flush=True)
-            gc.collect()
-            torch.cuda.empty_cache()
 
 
-LANE = os.environ.get("LANE", "strong")
-if LANE == "fast":
-    lane = Lane("fast", FAST_MODEL)
-else:
-    lane = Lane("strong", STRONG_MODEL)
-lane.run()
-print("Lane finished.", flush=True)
+if __name__ == "__main__" or os.environ.get("LANE"):
+    LANE = os.environ.get("LANE", "strong")
+    if LANE == "fast":
+        lane = Lane("fast", FAST_MODEL)
+    else:
+        lane = Lane("strong", STRONG_MODEL)
+    lane.run()
+    print("Lane finished.", flush=True)
