@@ -1,0 +1,43 @@
+name: Kernel export (pull kernel sources into the repo)
+on:
+  workflow_dispatch:
+    inputs:
+      kernels:
+        description: "space separated kaggle kernel refs"
+        required: true
+        default: "simoncreaty/episode-images-qwen simoncreaty/episode-images simoncreaty/sdcpp-build"
+        type: string
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KERNELS: ${{ inputs.kernels }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q kaggle
+      - name: CLI capabilities
+        run: |
+          kaggle --version || true
+          kaggle kernels --help 2>&1 | head -40 || true
+      - name: Pull kernels
+        run: |
+          for k in $KERNELS; do
+            n=${k#*/}
+            rm -rf "kernels/$n"; mkdir -p "kernels/$n"
+            kaggle kernels pull "$k" -p "kernels/$n" -m || echo "pull failed for $k"
+          done
+          find kernels -type f | head -50
+      - name: Refuse to commit anything that looks like a secret
+        run: |
+          if grep -RIlE 'KGAT_[0-9a-f]{16,}|hf_[A-Za-z0-9]{25,}|AKIA[0-9A-Z]{12,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}' kernels; then echo "secret-looking text found in the files above, not committing"; exit 1; fi
+          echo "no secret-looking text"
+      - name: Commit
+        run: |
+          git config user.name "github-actions"; git config user.email "a@b.c"
+          git add kernels
+          git commit -m "export kernel sources" || true
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && break || sleep 5; done

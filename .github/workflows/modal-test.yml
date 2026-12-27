@@ -1,0 +1,47 @@
+name: Modal image test (4 prompts, batch)
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "how many test images (1-4)"
+        required: false
+        default: "4"
+        type: string
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      COUNT: ${{ inputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests pillow
+      - name: Draw the test images through the batch endpoint
+        run: |
+          python3 - <<'PY'
+          import json, os
+          base = [
+            ("a stick figure in a red hoodie and a yellow cap pointing at a big glowing lightbulb, plain white background", 576, 1024),
+            ("a stick figure in a dark green blazer and round black glasses shaking his head next to a crossed-out sign, plain white background", 576, 1024),
+            ("a tea bag floating in a cup of hot water with steam, simple flat illustration", 576, 1024),
+            ("a calendar page with a big question mark, flat colors", 576, 1024),
+          ]
+          n = max(1, min(4, int(os.environ.get("COUNT") or 4)))
+          shots = [{"n": i + 1, "p": p, "w": w, "h": h, "style": ", simple hand drawn stick figure cartoon, thick black outlines, flat colors, no text"} for i, (p, w, h) in enumerate(base[:n])]
+          json.dump(shots, open("shots_test.json", "w"))
+          PY
+          mkdir -p mout
+          python3 tools/modal_images.py shots_test.json mout
+          ls -la mout
+      - name: Commit the test images
+        run: |
+          mkdir -p episodes/modal-test
+          cp mout/*.jpg episodes/modal-test/ 2>/dev/null || true
+          git config user.name "github-actions"; git config user.email "a@b.c"
+          git add -A episodes
+          git commit -m "modal test images" || true
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && break || sleep 5; done

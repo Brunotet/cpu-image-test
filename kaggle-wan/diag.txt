@@ -1,0 +1,2 @@
+simoncreaty/wan-weights has status "KernelWorkerStatus.COMPLETE"
+Kernel log downloaded to wout/wan-weights.log 

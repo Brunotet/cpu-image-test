@@ -1,0 +1,44 @@
+name: compact-repo
+# Keeps this repository small: old test videos move to a release (kept, not deleted), only the newest 15 episode
+# folders stay in the tree, and the git history is squashed so the images of old episodes stop piling up.
+# Runs every Sunday; shares the concurrency group with the episode job so the two never push at the same time.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 4 * * 0"
+permissions:
+  contents: write
+concurrency:
+  group: kaggle-episode
+  cancel-in-progress: false
+jobs:
+  compact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move old test videos to a release (kept, just not inside the repository)
+        run: |
+          set -e
+          if ls videos/*.mp4 >/dev/null 2>&1; then
+            n=$(ls videos/*.mp4 | wc -l)
+            gh release view archive-test-videos >/dev/null 2>&1 || gh release create archive-test-videos --title "Archived test videos" --notes "Moved out of the repository to save space. Nothing was deleted." videos/*.mp4
+            have=$(gh release view archive-test-videos --json assets --jq '.assets|length')
+            if [ "$have" -lt "$n" ]; then echo "release has $have of $n files: videos stay in the repository"; exit 1; fi
+            git rm -rq videos
+          fi
+      - name: Older episodes keep only music.mp3 (the music library); the newest 15 keep their images
+        run: |
+          for d in $(ls -1d episodes/psy-2*/ | sort | head -n -15); do find "$d" -type f ! -name music.mp3 -delete; find "$d" -type d -empty -delete; done
+      - name: Squash the history into one commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "a@b.c"
+          base=$(git rev-parse HEAD)
+          git checkout -q --orphan squashed
+          git add -A
+          git commit -qm "Squashed history ($(date -u +%F)): older commits dropped to keep the repository small"
+          # the music and competitor-scan workflows push to main too: if anything landed since the checkout the lease fails and nothing is overwritten (just run it again)
+          git push --force-with-lease=main:$base origin squashed:main

@@ -1,0 +1,91 @@
+name: Episode images (Kaggle Qwen, then Modal Qwen, then FLUX)
+on:
+  workflow_dispatch:
+    inputs:
+      episode_id:
+        required: true
+        type: string
+      shots_b64:
+        description: "base64 JSON list: [{n,who,p,w,h}]"
+        required: true
+        type: string
+      callback_url:
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: kaggle-episode
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      EP: ${{ inputs.episode_id }}
+      SHOTS_B64: ${{ inputs.shots_b64 }}
+      CALLBACK_URL: ${{ inputs.callback_url }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_EMAIL: ${{ secrets.CF_EMAIL }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q kaggle
+      - name: Kaggle (first account, Qwen)
+        continue-on-error: true
+        run: |
+          mkdir -p kout
+          # Qwen on the first Kaggle account; gives up after 30 min in the queue and the kernel is deleted so it cannot start later and burn GPU
+          python3 tools/kaggle_chain.py kout
+          find kout -type f | head -60
+      - name: Modal fallback (Qwen-Image 2.1, batched)
+        continue-on-error: true
+        run: |
+          N=$(echo "$SHOTS_B64" | base64 -d | jq length)
+          got=$(find kout -name "*.jpg" 2>/dev/null | wc -l)
+          if [ "$got" -lt "$N" ]; then
+            pip install -q requests pillow
+            mkdir -p kout
+            echo "$SHOTS_B64" | base64 -d > shots_fb.json
+            python3 tools/modal_images.py shots_fb.json kout
+          else
+            echo "Modal not needed ($got of $N images from Kaggle)"
+          fi
+      - name: FLUX fallback (Cloudflare / Hugging Face, only for what is still missing)
+        continue-on-error: true
+        run: |
+          N=$(echo "$SHOTS_B64" | base64 -d | jq length)
+          got=$(find kout -name "*.jpg" 2>/dev/null | wc -l)
+          if [ "$got" -lt "$N" ]; then
+            pip install -q gradio_client pillow
+            mkdir -p kout
+            echo "$SHOTS_B64" | base64 -d > shots_fb.json
+            python3 tools/fallback_images.py shots_fb.json kout
+          else
+            echo "no FLUX fallback needed ($got of $N images)"
+          fi
+      - name: Commit images
+        run: |
+          mkdir -p "episodes/$EP"
+          find kout -name "*.jpg" -exec cp -t "episodes/$EP/" {} +
+          cp kout/*.log "episodes/$EP/kernel.log" 2>/dev/null || true
+          N=$(ls "episodes/$EP"/*.jpg 2>/dev/null | wc -l); echo "images: $N"
+          echo "$N" > /tmp/n
+          for d in $(ls -1d episodes/psy-2*/ | sort | head -n -15); do find "$d" -type f ! -name music.mp3 -delete; find "$d" -type d -empty -delete; done   # older episodes lose their images and log only: music.mp3 is the music library the Brain picks from
+          git config user.name "github-actions"
+          git config user.email "a@b.c"
+          git add -A episodes
+          git commit -m "episode $EP images" || true
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && break || sleep 5; done
+      - name: Callback to n8n
+        if: always() && env.CALLBACK_URL != ''
+        run: |
+          N=$(cat /tmp/n 2>/dev/null || echo 0)
+          if [ "$N" -gt 0 ]; then S=ok; else S=error; fi
+          B="https://raw.githubusercontent.com/Brunotet/cpu-image-test/main/episodes/$EP"
+          jq -nc --arg s "$S" --arg ep "$EP" --argjson n "$N" --arg b "$B" '{status:$s,episode_id:$ep,count:$n,base_url:$b}' | curl -s -X POST -H "Content-Type: application/json" -d @- "$CALLBACK_URL" -w "HTTP %{http_code}"
