@@ -1,0 +1,41 @@
+[{"stream_name":"stdout","time":1.094285582,"data":"GPU 0: Tesla T4 (UUID: GPU-7aeb9602-2a90-2f1e-1477-89fa895e3689)\n"}
+,{"stream_name":"stdout","time":1.0943351,"data":"GPU 1: Tesla T4 (UUID: GPU-2bda9893-06f1-46a4-85c0-6bfd194e5cd2)\n"}
+,{"stream_name":"stdout","time":1.122937672,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":1.122967316,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":1.127252285,"data":"4\n"}
+,{"stream_name":"stderr","time":6.109063365,"data":"/usr/local/lib/python3.13/dist-packages/huggingface_hub/constants.py:302: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.\n"}
+,{"stream_name":"stderr","time":6.109098962,"data":"  warnings.warn(\n"}
+,{"stream_name":"stderr","time":6.788422598,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":73.730855595,"data":"DOWNLOAD SECONDS 72\n"}
+,{"stream_name":"stdout","time":74.180216477,"data":"found sd-cli ['/kaggle/input/notebooks/simoncreaty/sdcpp-build/bin/sd-cli']\n"}
+,{"stream_name":"stdout","time":74.843064561,"data":"found sd-server ['/kaggle/input/notebooks/simoncreaty/sdcpp-build/bin/sd-server']\n"}
+,{"stream_name":"stdout","time":131.474464789,"data":"SRV 02 gpu1 47.9 s (t=130)\n"}
+,{"stream_name":"stdout","time":132.108901436,"data":"SRV 01 gpu0 48.6 s (t=131)\n"}
+,{"stream_name":"stdout","time":164.641924415,"data":"SRV 03 gpu1 33.2 s (t=163)\n"}
+,{"stream_name":"stdout","time":166.174948108,"data":"SRV 04 gpu0 34.1 s (t=165)\n"}
+,{"stream_name":"stdout","time":199.593516217,"data":"SRV 05 gpu1 35.0 s (t=198)\n"}
+,{"stream_name":"stdout","time":202.009231336,"data":"SRV 06 gpu0 35.8 s (t=200)\n"}
+,{"stream_name":"stdout","time":234.709928701,"data":"SRV 07 gpu1 35.1 s (t=233)\n"}
+,{"stream_name":"stdout","time":237.853036392,"data":"SRV 08 gpu0 35.8 s (t=236)\n"}
+,{"stream_name":"stdout","time":269.48640347,"data":"SRV 09 gpu1 34.8 s (t=268)\n"}
+,{"stream_name":"stdout","time":273.196343229,"data":"SRV 10 gpu0 35.3 s (t=272)\n"}
+,{"stream_name":"stdout","time":304.577203035,"data":"SRV 11 gpu1 35.1 s (t=303)\n"}
+,{"stream_name":"stdout","time":309.030378861,"data":"SRV 12 gpu0 35.8 s (t=307)\n"}
+,{"stream_name":"stdout","time":339.515590138,"data":"SRV 13 gpu1 34.9 s (t=338)\n"}
+,{"stream_name":"stdout","time":344.512329002,"data":"SRV 14 gpu0 35.5 s (t=343)\n"}
+,{"stream_name":"stdout","time":374.465820965,"data":"SRV 15 gpu1 35.0 s (t=373)\n"}
+,{"stream_name":"stdout","time":380.277861844,"data":"SRV 16 gpu0 35.8 s (t=379)\n"}
+,{"stream_name":"stdout","time":380.278172203,"data":"server gpu0 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":409.854895956,"data":"SRV 17 gpu1 35.4 s (t=408)\n"}
+,{"stream_name":"stdout","time":409.85629384,"data":"server gpu1 extra=['--mmap'] status=done\n"}
+,{"stream_name":"stdout","time":409.856318398,"data":"SERVER PHASE SECONDS 408\n"}
+,{"stream_name":"stdout","time":409.85632381,"data":"LEFT FOR CLI FALLBACK 0\n"}
+,{"stream_name":"stdout","time":410.570948244,"data":"IMAGES 17 of 17\n"}
+,{"stream_name":"stdout","time":410.570993574,"data":"TOTAL 409 s\n"}
+,{"stream_name":"stderr","time":412.988606098,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":412.988645597,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":413.263926364,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":413.263954242,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":414.236939715,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":415.362770195,"data":"[NbConvertApp] Writing 349838 bytes to __results__.html\n"}
+]
